@@ -1,0 +1,2660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#05010f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Gravity Slingshot</title>
+    
+  <style>/* Gravity Slingshot — neon space UI */
+:root {
+  --bg: #05010f;
+  --ink: #eaf0ff;
+  --dim: #8d8fc4;
+  --mint: #63f5c0;
+  --pink: #ff6fd8;
+  --cyan: #7df9ff;
+  --amber: #ffb347;
+  --danger: #ff4d6d;
+  --glass: rgba(14, 8, 40, 0.72);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --font: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; font-family: var(--font); color: var(--ink); }
+
+#app {
+  position: relative; margin: 0 auto; height: 100vh; height: 100dvh;
+  width: min(100vw, calc(100vh * 0.6)); width: min(100vw, calc(100dvh * 0.6));
+  background: var(--bg); overflow: hidden; touch-action: none;
+}
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hidden { display: none !important; }
+
+/* ---------------- HUD ---------------- */
+#hud { position: absolute; inset: 0; pointer-events: none; }
+.hud-top { position: absolute; top: calc(var(--safe-t) + 10px); left: 14px; right: 14px; display: flex; align-items: flex-start; justify-content: space-between; }
+.score-box { min-width: 90px; }
+.score { font-size: 38px; font-weight: 900; line-height: 1; letter-spacing: 1px; color: #fff; text-shadow: 0 0 14px rgba(125, 249, 255, 0.8), 0 0 2px #fff; font-variant-numeric: tabular-nums; }
+.score.bump { animation: bump 0.25s ease-out; }
+.best { margin-top: 4px; font-size: 11px; letter-spacing: 2px; color: var(--dim); font-weight: 700; }
+.best span { color: var(--amber); }
+.combo {
+  position: absolute; left: 50%; top: 4px; transform: translateX(-50%) scale(0.6);
+  font-size: 34px; font-weight: 900; letter-spacing: 1px; opacity: 0;
+  color: var(--pink); text-shadow: 0 0 16px var(--pink), 0 0 3px #fff;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.combo.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.combo.pop { animation: pop 0.3s ease-out; }
+.hud-btns { display: flex; gap: 8px; pointer-events: auto; }
+.icon-btn {
+  width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid rgba(125, 249, 255, 0.5);
+  background: var(--glass); display: grid; place-items: center; padding: 0; cursor: pointer;
+  box-shadow: 0 0 12px rgba(125, 249, 255, 0.25);
+}
+.icon-btn:active { transform: scale(0.92); }
+.icon-btn svg { width: 22px; height: 22px; fill: var(--cyan); stroke: var(--cyan); stroke-width: 1.8; stroke-linecap: round; }
+.icon-btn .wave { stroke: var(--cyan); }
+.icon-btn .ic-off { display: none; }
+.icon-btn.muted .ic-on { display: none; }
+.icon-btn.muted .ic-off { display: block; fill: #7a7ca8; stroke: #ff6b7a; }
+
+.hud-bottom { position: absolute; left: 18px; right: 18px; bottom: calc(var(--safe-b) + 16px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.meter { width: 100%; max-width: 330px; }
+.meter-label { font-size: 10px; letter-spacing: 3px; color: var(--dim); font-weight: 800; margin-bottom: 4px; text-align: center; }
+.bar { position: relative; height: 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(125, 249, 255, 0.35); overflow: hidden; }
+#energy-fill { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #35e0ff, var(--mint)); box-shadow: 0 0 12px var(--mint); transition: width 0.12s linear; }
+#energy-fill.low { background: linear-gradient(90deg, #ff4d6d, #ffb347); box-shadow: 0 0 12px var(--danger); animation: blink 0.5s infinite alternate; }
+#energy-cost { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.55); right: 100%; width: 0; }
+.pips { display: flex; gap: 10px; justify-content: center; }
+.pips i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--cyan); background: var(--cyan); box-shadow: 0 0 10px var(--cyan); transition: all 0.2s; }
+.pips i.used { background: transparent; box-shadow: none; opacity: 0.35; }
+.goal { font-size: 13px; font-weight: 800; letter-spacing: 2px; color: var(--pink); text-shadow: 0 0 10px var(--pink); }
+
+/* ---------------- Screens ---------------- */
+.screen {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: calc(var(--safe-t) + 24px) 24px calc(var(--safe-b) + 24px); text-align: center; z-index: 5;
+}
+.screen.overlay { background: radial-gradient(circle at 50% 45%, rgba(10, 5, 35, 0.78), rgba(2, 0, 12, 0.93)); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: fade 0.25s ease-out; }
+#menu { background: linear-gradient(rgba(3, 1, 12, 0.15), rgba(3, 1, 12, 0.55)); justify-content: space-between; }
+h1 { margin: 0; font-size: 46px; line-height: 0.95; letter-spacing: 4px; font-weight: 900; text-shadow: 0 0 22px rgba(125, 249, 255, 0.55); }
+h1 span { font-size: 40px; background: linear-gradient(90deg, var(--cyan), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(255, 111, 216, 0.5)); letter-spacing: 3px; }
+h2 { margin: 0; font-size: 34px; letter-spacing: 5px; font-weight: 900; text-shadow: 0 0 18px rgba(255, 111, 216, 0.7); }
+.title-wrap { margin-top: 7vh; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.logo-core { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--cyan), 0 0 40px 14px rgba(125, 249, 255, 0.7); animation: float 2.4s ease-in-out infinite; }
+.menu-stats { font-size: 13px; letter-spacing: 3px; color: var(--dim); font-weight: 700; }
+.menu-stats b { color: var(--amber); font-size: 20px; margin-left: 6px; }
+.menu-btns { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 310px; align-items: stretch; }
+.menu-foot { font-size: 12px; color: var(--dim); letter-spacing: 1px; opacity: 0.85; }
+
+.btn {
+  font: inherit; font-weight: 900; letter-spacing: 3px; font-size: 16px; color: var(--ink);
+  background: var(--glass); border: 2px solid rgba(125, 249, 255, 0.55); border-radius: 16px; padding: 15px 18px; cursor: pointer;
+  box-shadow: 0 0 18px rgba(125, 249, 255, 0.18) inset, 0 0 14px rgba(125, 249, 255, 0.18);
+  transition: transform 0.08s;
+}
+.btn:active { transform: scale(0.96); }
+.btn.primary { background: linear-gradient(135deg, rgba(99, 245, 192, 0.3), rgba(125, 249, 255, 0.28)); border-color: var(--mint); box-shadow: 0 0 22px rgba(99, 245, 192, 0.5); }
+.btn.big { padding: 20px 18px; font-size: 20px; }
+.btn.ghost { border-color: rgba(255, 255, 255, 0.2); box-shadow: none; font-size: 13px; padding: 12px; color: var(--dim); }
+.btn.small { flex: 1; font-size: 11px; padding: 10px 6px; letter-spacing: 2px; }
+.btn:disabled { opacity: 0.4; }
+.toggle-row { display: flex; gap: 10px; }
+#btn-skin { white-space: nowrap; letter-spacing: 1.5px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+#skin-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px currentColor; display: inline-block; }
+
+.stage-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; }
+.stage-card { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--glass); border: 1.5px solid rgba(125, 249, 255, 0.45); cursor: pointer; font: inherit; color: var(--ink); }
+.stage-card:active { transform: scale(0.97); }
+.stage-card.locked { opacity: 0.4; border-color: rgba(255, 255, 255, 0.15); pointer-events: none; }
+.stage-card .num { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 18px; border: 2px solid var(--mint); color: var(--mint); flex: none; }
+.stage-card .meta { flex: 1; min-width: 0; }
+.stage-card .nm { font-weight: 900; letter-spacing: 1.5px; font-size: 15px; }
+.stage-card .sub { font-size: 11px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage-card .st { color: var(--amber); font-size: 16px; letter-spacing: 2px; text-shadow: 0 0 8px rgba(255, 179, 71, 0.7); }
+.stage-card .st .off { color: #4a4a72; text-shadow: none; }
+
+.reason { color: var(--dim); letter-spacing: 2px; font-size: 13px; font-weight: 700; min-height: 18px; }
+.over-score { font-size: 68px; font-weight: 900; line-height: 1; text-shadow: 0 0 24px rgba(125, 249, 255, 0.8); font-variant-numeric: tabular-nums; }
+.over-best { color: var(--amber); letter-spacing: 3px; font-weight: 800; font-size: 14px; min-height: 18px; }
+.stars { font-size: 44px; color: var(--amber); letter-spacing: 8px; text-shadow: 0 0 16px rgba(255, 179, 71, 0.8); }
+.stars .off { color: #3b3b66; text-shadow: none; }
+
+/* ---------------- Tutorial ---------------- */
+#tutorial { position: absolute; inset: 0; pointer-events: none; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.tut-text { font-weight: 900; letter-spacing: 2px; font-size: 18px; text-shadow: 0 0 14px #000, 0 0 10px var(--cyan); margin-top: 90px; }
+.tut-sub { font-size: 12px; color: var(--dim); letter-spacing: 1.5px; }
+.tut-hand { position: absolute; top: 56%; left: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; border: 3px solid #fff; background: rgba(125, 249, 255, 0.3); box-shadow: 0 0 20px var(--cyan); animation: drag 2.2s ease-in-out infinite; }
+
+.btn.install { border-color: var(--pink); color: var(--pink); font-size: 13px; padding: 12px; box-shadow: 0 0 14px rgba(255,111,216,0.3); }
+.toast { background: rgba(8,4,28,0.92); border: 1.5px solid rgba(255,111,216,0.6); border-radius: 14px; padding: 10px 16px; letter-spacing: 1.2px !important; max-width: 86%; text-align: center; line-height: 1.5; position: absolute; left: 50%; top: 40%; transform: translate(-50%, 0); font-weight: 900; letter-spacing: 3px; font-size: 14px; opacity: 0; pointer-events: none; text-shadow: 0 0 12px var(--cyan); transition: opacity 0.25s; z-index: 6; white-space: pre-line; }
+.toast.on { opacity: 1; }
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes pop { 0% { transform: translateX(-50%) scale(1.7); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes drag { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 70% { transform: translate(-46px, 70px); opacity: 1; } 100% { transform: translate(-46px, 70px); opacity: 0; } }
+
+@media (max-height: 640px) {
+  h1 { font-size: 36px; } h1 span { font-size: 32px; }
+  .btn { padding: 11px 14px; font-size: 14px; }
+  .over-score { font-size: 52px; }
+}
+</style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="score-box">
+          <div id="score" class="score">0</div>
+          <div class="best">BEST <span id="best">0</span></div>
+        </div>
+        <div id="combo" class="combo">x1</div>
+        <div class="hud-btns">
+          <button id="btn-pause" class="icon-btn" aria-label="Pause">
+            <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+          </button>
+          <button id="btn-mute" class="icon-btn" aria-label="Mute">
+            <svg viewBox="0 0 24 24" class="ic-on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>
+            <svg viewBox="0 0 24 24" class="ic-off"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <div id="goal" class="goal hidden"></div>
+        <div id="energy-wrap" class="meter">
+          <div class="meter-label">ENERGY</div>
+          <div class="bar"><div id="energy-fill"></div><div id="energy-cost"></div></div>
+        </div>
+        <div id="launch-wrap" class="meter hidden">
+          <div class="meter-label">LAUNCHES</div>
+          <div id="pips" class="pips"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- First-run tutorial hint -->
+    <div id="tutorial" class="hidden">
+      <div class="tut-hand"></div>
+      <div class="tut-text">Drag back anywhere, release to launch</div>
+      <div class="tut-sub">Curve around planets &middot; smash crystals</div>
+    </div>
+
+    <!-- Main menu -->
+    <section id="menu" class="screen hidden">
+      <div class="title-wrap">
+        <div class="logo-core"></div>
+        <h1>GRAVITY<br><span>SLINGSHOT</span></h1>
+      </div>
+      <div class="menu-stats">BEST CLIMB <b id="menu-best">0</b></div>
+      <div class="menu-btns">
+        <button id="btn-endless" class="btn primary">ENDLESS CLIMB</button>
+        <button id="btn-stages" class="btn">STAGE MODE</button>
+        <button id="btn-skin" class="btn ghost"><i id="skin-dot"></i><span id="skin-name">Cyan Comet</span></button>
+        <button id="btn-install" class="btn install">&#11015; INSTALL ON PHONE</button>
+        <div class="toggle-row">
+          <button id="btn-menu-mute" class="btn small ghost">SOUND ON</button>
+          <button id="btn-haptics" class="btn small ghost">HAPTICS ON</button>
+        </div>
+      </div>
+      <div class="menu-foot">Drag &amp; release &middot; bend your shot with gravity</div>
+    </section>
+
+    <!-- Stage select -->
+    <section id="stages" class="screen hidden">
+      <h2>STAGE MODE</h2>
+      <div id="stage-list" class="stage-list"></div>
+      <button id="btn-stages-back" class="btn ghost">BACK</button>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="screen overlay hidden">
+      <h2>PAUSED</h2>
+      <div class="menu-btns">
+        <button id="btn-resume" class="btn primary">RESUME</button>
+        <button id="btn-pause-restart" class="btn">RESTART</button>
+        <button id="btn-pause-menu" class="btn ghost">MENU</button>
+      </div>
+    </section>
+
+    <!-- Game over / stage clear -->
+    <section id="over" class="screen overlay hidden">
+      <h2 id="over-title">GAME OVER</h2>
+      <div id="over-reason" class="reason"></div>
+      <div id="over-stars" class="stars hidden"></div>
+      <div class="over-score" id="over-score">0</div>
+      <div class="over-best" id="over-best"></div>
+      <div class="menu-btns">
+        <button id="btn-restart" class="btn primary big">RESTART</button>
+        <button id="btn-next" class="btn hidden">NEXT STAGE</button>
+        <button id="btn-over-menu" class="btn ghost">MENU</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script>/**
+ * config.js — constants, math/colour utilities and persistent save data.
+ * Everything else in the game reads from GS.C (constants), GS.U (utils)
+ * and GS.Save (localStorage wrapper).
+ */
+(function () {
+  'use strict';
+  const GS = (window.GS = window.GS || {});
+
+  /* ------------------------------------------------------------------ */
+  /* Tunable constants                                                    */
+  /* ------------------------------------------------------------------ */
+  GS.C = {
+    // Design resolution (portrait). The renderer scales this to fit any screen.
+    W: 480,
+    H: 854,
+
+    CORE_R: 9,              // energy core radius
+    SIM_DT: 1 / 120,        // fixed physics step (seconds)
+
+    // Slingshot input (world pixels of drag)
+    MAX_DRAG: 150,
+    MIN_DRAG: 16,
+    MIN_LAUNCH: 260,        // launch speed at 0 power (px/s)
+    MAX_LAUNCH: 780,        // launch speed at full power
+    MAX_SPEED: 1100,        // hard speed cap
+
+    // Gravity wells
+    SLING_BOOST: 0.18,      // max extra speed fraction from a close tangential exit
+    SLING_RANGE: 2.4,       // closest approach (x planet radius) that counts as a sling
+    ICE_MULT: 1.4,          // ice planets re-launch at 1.4x speed
+    ICE_MIN_SPEED: 340,
+
+    // Bullet time while aiming
+    SLOW_MO: 0.15,
+
+    // Energy (Endless mode). Launch cost scales with power: efficient slings win.
+    ENERGY_MAX: 100,
+    COST_MIN: 6,
+    COST_RANGE: 24,
+    REFUEL_NEW: 30,         // first landing on a planet
+    REFUEL_REPEAT: 12,      // landing on a planet again
+    REFUEL_STAR: 22,
+    CRYSTAL_ENERGY: 12,
+
+    // Unstable star
+    STAR_FUSE: 2.0,
+    STAR_BLAST: 115,        // extra radius beyond the star body that kills
+
+    // Planet archetypes. pull = surface acceleration (px/s^2)
+    PLANET: {
+      standard: { color: '#63f5c0', pull: 3000, fieldMul: 2.7, fieldAdd: 36 },
+      ice:      { color: '#8bd3ff', pull: 2500, fieldMul: 2.5, fieldAdd: 34 },
+      star:     { color: '#ffb347', pull: 3300, fieldMul: 2.6, fieldAdd: 34 }
+    },
+
+    CRYSTAL_COLOR: '#ff6fd8',
+    HAZARD_COLOR: '#ff4d6d',
+
+    // Cosmetic core trails, unlocked by best Endless score
+    SKINS: [
+      { id: 'cyan',  name: 'Cyan Comet',    color: '#7df9ff', unlock: 0 },
+      { id: 'pink',  name: 'Pink Pulsar',   color: '#ff7ad9', unlock: 1500 },
+      { id: 'lime',  name: 'Lime Nova',     color: '#b6ff5c', unlock: 3000 },
+      { id: 'gold',  name: 'Golden Quasar', color: '#ffd34d', unlock: 5000 },
+      { id: 'rainbow', name: 'Prism Core',  color: 'rainbow', unlock: 8000 }
+    ]
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Utilities                                                            */
+  /* ------------------------------------------------------------------ */
+  const rgbCache = {};
+  const U = (GS.U = {
+    TAU: Math.PI * 2,
+    clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+    clamp01: (v) => (v < 0 ? 0 : v > 1 ? 1 : v),
+    lerp: (a, b, t) => a + (b - a) * t,
+    dist: (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay),
+
+    /** Seeded PRNG (mulberry32) so procedural levels are reproducible. */
+    mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    },
+
+    hexToRgb(hex) {
+      let c = rgbCache[hex];
+      if (!c) {
+        const n = parseInt(hex.slice(1), 16);
+        c = rgbCache[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      return c;
+    },
+    rgba(hex, a) {
+      const c = U.hexToRgb(hex);
+      return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+    },
+    /** Mix two hex colours, t=0 -> a, t=1 -> b. */
+    mix(a, b, t) {
+      const x = U.hexToRgb(a), y = U.hexToRgb(b);
+      const r = Math.round(x[0] + (y[0] - x[0]) * t);
+      const g = Math.round(x[1] + (y[1] - x[1]) * t);
+      const bl = Math.round(x[2] + (y[2] - x[2]) * t);
+      return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+    },
+    hsl(h, s, l, a) {
+      return 'hsla(' + (h % 360) + ',' + s + '%,' + l + '%,' + (a === undefined ? 1 : a) + ')';
+    },
+    easeOutCubic: (t) => 1 - Math.pow(1 - t, 3),
+    easeOutBack(t) {
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Save data (localStorage with graceful fallback)                      */
+  /* ------------------------------------------------------------------ */
+  const KEY = 'gravity-slingshot-v1';
+  const defaults = {
+    best: 0,                 // Endless best score
+    bestHeight: 0,
+    stageStars: [0, 0, 0, 0, 0],
+    stageBest: [0, 0, 0, 0, 0],
+    muted: false,
+    haptics: true,
+    tutorialSeen: false,
+    skin: 'cyan',
+    plays: 0
+  };
+  let data = Object.assign({}, defaults);
+  try {
+    const raw = window.localStorage && window.localStorage.getItem(KEY);
+    if (raw) data = Object.assign({}, defaults, JSON.parse(raw));
+  } catch (e) { /* private mode etc. — run without persistence */ }
+
+  GS.Save = {
+    data,
+    save() {
+      try { window.localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+    },
+    skin() {
+      return GS.C.SKINS.find((s) => s.id === data.skin) || GS.C.SKINS[0];
+    },
+    isSkinUnlocked(s) { return data.best >= s.unlock; },
+    cycleSkin() {
+      const list = GS.C.SKINS.filter((s) => data.best >= s.unlock);
+      const i = list.findIndex((s) => s.id === data.skin);
+      data.skin = list[(i + 1) % list.length].id;
+      GS.Save.save();
+      return GS.Save.skin();
+    }
+  };
+
+  /** Tiny haptics helper (Android WebView / Chrome support navigator.vibrate). */
+  GS.Haptics = {
+    vibrate(ms) {
+      if (GS.Save.data.haptics && navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch (e) { /* ignore */ }
+      }
+    }
+  };
+})();
+</script>
+  <script>/**
+ * physics.js — pure gravity / orbital math. No DOM, no rendering.
+ * The same functions drive the live simulation, the trajectory prediction
+ * line and the offline stage solver (tools/verify-stages.js), so what the
+ * dotted line shows is exactly what will happen.
+ *
+ * A "body" is any object with { x, y, vx, vy } plus optional tracking fields
+ * (well, wellMin, noBoost) used for the slingshot-boost mechanic.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { C, U } = GS;
+
+  const Physics = (GS.Physics = {});
+  const _a = { ax: 0, ay: 0, t: 0, dom: null };
+
+  /**
+   * Gravity acceleration at (x,y) summed over every live planet.
+   * Each planet pulls like an inverse-square field that fades smoothly to
+   * zero at the edge of its visible gravity ring, so wells feel local and
+   * paths curve smoothly instead of snapping.
+   * Returns a shared scratch object {ax, ay, t (0..1 strongest well), dom}.
+   */
+  Physics.accel = function (x, y, planets, out) {
+    out = out || _a;
+    let ax = 0, ay = 0, maxA = 0, t = 0, dom = null;
+    for (let i = 0; i < planets.length; i++) {
+      const p = planets[i];
+      if (p.dead) continue;
+      const dx = p.x - x, dy = p.y - y;
+      const d2 = dx * dx + dy * dy;
+      const f = p.field;
+      if (d2 >= f * f) continue;
+      const dd = Math.sqrt(d2) || 0.001;
+      const d = Math.max(dd, p.r * 0.8);
+      const fall = (f - d) / (f - p.r);
+      const tt = fall < 0 ? 0 : fall > 1 ? 1 : fall;
+      const k = p.r / d;
+      const a = p.pull * k * k * tt;
+      ax += (dx / dd) * a;
+      ay += (dy / dd) * a;
+      if (a > maxA) { maxA = a; dom = p; }
+      if (tt > t) t = tt;
+    }
+    out.ax = ax; out.ay = ay; out.t = t; out.dom = dom;
+    return out;
+  };
+
+  /**
+   * Advance a body by dt. Semi-implicit Euler (stable for orbits at 120 Hz).
+   * Also implements the slingshot boost: when a body exits a well it passed
+   * close to, it gains speed proportional to how tight the pass was.
+   */
+  Physics.step = function (b, planets, dt) {
+    const a = Physics.accel(b.x, b.y, planets, _a);
+    b.vx += a.ax * dt;
+    b.vy += a.ay * dt;
+    let sp2 = b.vx * b.vx + b.vy * b.vy;
+    if (sp2 > C.MAX_SPEED * C.MAX_SPEED) {
+      const k = C.MAX_SPEED / Math.sqrt(sp2);
+      b.vx *= k; b.vy *= k;
+    }
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.gT = a.t; // strongest well intensity -> drives the audio hum
+
+    const dom = a.dom;
+    if (dom !== b.well) {
+      const w = b.well;
+      if (w && !w.dead) {
+        if (w === b.noBoost) {
+          b.noBoost = null; // leaving the planet we launched from is not a sling
+        } else if (b.wellMin < w.r * C.SLING_RANGE) {
+          const close = U.clamp01(1 - (b.wellMin - w.r) / (w.r * (C.SLING_RANGE - 1)));
+          const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+          const ns = Math.min(C.MAX_SPEED, sp * (1 + C.SLING_BOOST * close));
+          const k = ns / (sp || 1);
+          b.vx *= k; b.vy *= k;
+          b.slingEvent = { planet: w, gain: ns - sp, close };
+        }
+      }
+      b.well = dom;
+      b.wellMin = dom ? Math.hypot(dom.x - b.x, dom.y - b.y) : Infinity;
+    } else if (dom) {
+      const d = Math.hypot(dom.x - b.x, dom.y - b.y);
+      if (d < b.wellMin) b.wellMin = d;
+    }
+  };
+
+  /** First live planet whose surface the body is touching, or null. */
+  Physics.collide = function (b, planets) {
+    for (let i = 0; i < planets.length; i++) {
+      const p = planets[i];
+      if (p.dead) continue;
+      const dx = b.x - p.x, dy = b.y - p.y;
+      const rr = p.r + C.CORE_R;
+      if (dx * dx + dy * dy < rr * rr) return p;
+    }
+    return null;
+  };
+
+  /** Ice planet: reflect off the surface and re-launch at 1.4x speed. */
+  Physics.bounceIce = function (b, p) {
+    let nx = b.x - p.x, ny = b.y - p.y;
+    const d = Math.hypot(nx, ny) || 1;
+    nx /= d; ny /= d;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
+    let sp = Math.hypot(b.vx, b.vy) || 1;
+    const ns = Math.min(C.MAX_SPEED, Math.max(sp * C.ICE_MULT, C.ICE_MIN_SPEED));
+    b.vx *= ns / sp; b.vy *= ns / sp;
+    // guarantee a clean exit so the body can't re-collide next step
+    const out = b.vx * nx + b.vy * ny;
+    if (out < 120) { b.vx += nx * (120 - out); b.vy += ny * (120 - out); }
+    b.x = p.x + nx * (p.r + C.CORE_R + 1.5);
+    b.y = p.y + ny * (p.r + C.CORE_R + 1.5);
+    b.well = p; b.wellMin = p.r + C.CORE_R; b.noBoost = p;
+  };
+
+  /**
+   * Convert a pull-back aim direction + power (0..1) into a launch state.
+   * Aiming into the planet is mirrored outward so the core never tunnels.
+   * `core` must carry the surface normal (nx, ny) and position.
+   */
+  Physics.launchState = function (core, dirx, diry, power) {
+    let dx = dirx, dy = diry;
+    let l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    const dot = dx * core.nx + dy * core.ny;
+    if (dot < 0.1) {
+      dx += (0.1 - dot) * core.nx;
+      dy += (0.1 - dot) * core.ny;
+      l = Math.hypot(dx, dy) || 1;
+      dx /= l; dy /= l;
+    }
+    const sp = U.lerp(C.MIN_LAUNCH, C.MAX_LAUNCH, power);
+    return {
+      x: core.x, y: core.y, vx: dx * sp, vy: dy * sp,
+      well: core.planet, wellMin: core.planet.r + C.CORE_R, noBoost: core.planet,
+      dx, dy
+    };
+  };
+
+  /** Energy cost of a launch at the given power. */
+  Physics.launchCost = function (power) {
+    return C.COST_MIN + C.COST_RANGE * power;
+  };
+
+  /**
+   * Simulate a launch ahead of time and return points for the dotted line.
+   * Planet-only (hazards are timing-dependent, so the player must read those).
+   * Ice bounces are followed so the player can plan chained slings.
+   * @returns {{pts:number[], end:string, endPlanet:object|null, bounces:number[]}}
+   */
+  Physics.predict = function (start, planets, maxSteps, stride, bounds) {
+    const b = {
+      x: start.x, y: start.y, vx: start.vx, vy: start.vy,
+      well: start.well, wellMin: start.wellMin, noBoost: start.noBoost
+    };
+    const pts = [], bounces = [];
+    let end = 'time', endPlanet = null;
+    for (let i = 0; i < maxSteps; i++) {
+      Physics.step(b, planets, C.SIM_DT);
+      const hit = Physics.collide(b, planets);
+      if (hit) {
+        if (hit.type === 'ice') {
+          Physics.bounceIce(b, hit);
+          bounces.push(b.x, b.y);
+        } else {
+          pts.push(b.x, b.y);
+          end = 'land'; endPlanet = hit;
+          break;
+        }
+      }
+      if (bounds && (b.x < bounds.x0 || b.x > bounds.x1 || b.y > bounds.y1 || b.y < bounds.y0)) {
+        end = 'out';
+        break;
+      }
+      if (i % stride === 0) pts.push(b.x, b.y);
+    }
+    return { pts, end, endPlanet, bounces };
+  };
+
+  /** Distance from point to segment (used for laser collisions). */
+  Physics.distToSegment = function (px, py, ax, ay, bx, by) {
+    const abx = bx - ax, aby = by - ay;
+    const l2 = abx * abx + aby * aby || 1;
+    let t = ((px - ax) * abx + (py - ay) * aby) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+  };
+})();
+</script>
+  <script>/**
+ * fx.js — game-feel layer: glow sprites, particles, shockwave rings,
+ * floating score text, trauma-based screen shake, hit-stop and screen flash.
+ * Purely visual state; the game decides *when* to trigger each effect.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { U } = GS;
+
+  /* ---------- Cached radial glow sprites (fast additive blobs) ---------- */
+  const glowCache = {};
+  GS.Sprites = {
+    glow(color) {
+      let c = glowCache[color];
+      if (!c) {
+        c = document.createElement('canvas');
+        c.width = c.height = 96;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+        grad.addColorStop(0, U.rgba(color, 1));
+        grad.addColorStop(0.25, U.rgba(color, 0.55));
+        grad.addColorStop(0.6, U.rgba(color, 0.14));
+        grad.addColorStop(1, U.rgba(color, 0));
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 96, 96);
+        glowCache[color] = c;
+      }
+      return c;
+    },
+    /** Draw a glow blob centred at x,y with the given radius. */
+    drawGlow(ctx, x, y, radius, color, alpha) {
+      ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+      ctx.drawImage(GS.Sprites.glow(color), x - radius, y - radius, radius * 2, radius * 2);
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  const MAX_PARTS = 700;
+
+  const FX = (GS.FX = {
+    parts: [],
+    rings: [],
+    texts: [],
+    trauma: 0,       // 0..1 screen shake
+    hitstop: 0,      // seconds of world freeze remaining
+    flash: 0,        // white screen flash 0..1
+    flashColor: '#ffffff',
+
+    reset() {
+      FX.parts.length = 0; FX.rings.length = 0; FX.texts.length = 0;
+      FX.trauma = 0; FX.hitstop = 0; FX.flash = 0;
+    },
+
+    /** Generic particle burst. */
+    burst(x, y, n, o) {
+      o = o || {};
+      const speed = o.speed || 220, life = o.life || 0.7, size = o.size || 3;
+      for (let i = 0; i < n && FX.parts.length < MAX_PARTS; i++) {
+        const a = o.angle !== undefined ? o.angle + (Math.random() - 0.5) * (o.spread || U.TAU) : Math.random() * U.TAU;
+        const s = speed * (0.25 + Math.random() * 0.75);
+        const col = o.colors ? o.colors[(Math.random() * o.colors.length) | 0] : o.color || '#ffffff';
+        FX.parts.push({
+          x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+          life: life * (0.5 + Math.random() * 0.5), max: life,
+          size: size * (0.5 + Math.random()), color: col,
+          drag: o.drag === undefined ? 1.8 : o.drag, grav: o.grav || 0
+        });
+      }
+    },
+
+    /** Soft glowing trail puff (called every frame while flying). */
+    puff(x, y, color, size) {
+      if (FX.parts.length >= MAX_PARTS) return;
+      FX.parts.push({
+        x: x + (Math.random() - 0.5) * 3, y: y + (Math.random() - 0.5) * 3,
+        vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18,
+        life: 0.45, max: 0.45, size: size || 5, color, drag: 2.5, grav: 0
+      });
+    },
+
+    ring(x, y, color, maxR, life, width) {
+      FX.rings.push({ x, y, color, r: 4, maxR, life: life || 0.5, t: 0, width: width || 3 });
+    },
+
+    text(x, y, str, color, size) {
+      FX.texts.push({ x, y, str, color: color || '#fff', size: size || 20, t: 0, life: 1.0 });
+    },
+
+    shake(amount) { FX.trauma = Math.min(1, FX.trauma + amount); },
+    hitStop(ms) { FX.hitstop = Math.max(FX.hitstop, ms / 1000); },
+    flashScreen(a, color) { FX.flash = Math.max(FX.flash, a); FX.flashColor = color || '#ffffff'; },
+
+    /** Current screen-shake offset in device pixels. */
+    shakeOffset(scale) {
+      if (FX.trauma <= 0.001) return { x: 0, y: 0 };
+      const m = FX.trauma * FX.trauma * 22 * scale;
+      return { x: (Math.random() * 2 - 1) * m, y: (Math.random() * 2 - 1) * m };
+    },
+
+    update(dt) {
+      FX.trauma = Math.max(0, FX.trauma - dt * 1.9);
+      FX.flash = Math.max(0, FX.flash - dt * 3.2);
+      const P = FX.parts;
+      for (let i = P.length - 1; i >= 0; i--) {
+        const p = P[i];
+        p.life -= dt;
+        if (p.life <= 0) { P[i] = P[P.length - 1]; P.pop(); continue; }
+        const d = Math.max(0, 1 - p.drag * dt);
+        p.vx *= d; p.vy = p.vy * d + p.grav * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      const R = FX.rings;
+      for (let i = R.length - 1; i >= 0; i--) {
+        const r = R[i];
+        r.t += dt;
+        if (r.t >= r.life) { R.splice(i, 1); continue; }
+        r.r = U.lerp(4, r.maxR, U.easeOutCubic(r.t / r.life));
+      }
+      const T = FX.texts;
+      for (let i = T.length - 1; i >= 0; i--) {
+        const t = T[i];
+        t.t += dt;
+        if (t.t >= t.life) T.splice(i, 1);
+      }
+    },
+
+    /** Draw world-space effects (call with the world transform active). */
+    draw(ctx) {
+      ctx.globalCompositeOperation = 'lighter';
+      const P = FX.parts;
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i];
+        const k = p.life / p.max;
+        const r = p.size * (0.4 + k * 1.2);
+        GS.Sprites.drawGlow(ctx, p.x, p.y, r * 2.2, p.color, k * 0.9);
+      }
+      for (let i = 0; i < FX.rings.length; i++) {
+        const r = FX.rings[i];
+        const k = 1 - r.t / r.life;
+        ctx.strokeStyle = U.rgba(r.color, k * 0.85);
+        ctx.lineWidth = r.width * (0.4 + k);
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, U.TAU); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < FX.texts.length; i++) {
+        const t = FX.texts[i];
+        const k = t.t / t.life;
+        const pop = k < 0.15 ? U.easeOutBack(k / 0.15) : 1;
+        ctx.globalAlpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
+        ctx.font = '800 ' + Math.round(t.size * pop) + 'px "Trebuchet MS",system-ui,sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(5,3,20,0.8)';
+        ctx.strokeText(t.str, t.x, t.y - k * 46);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.str, t.x, t.y - k * 46);
+      }
+      ctx.globalAlpha = 1;
+    }
+  });
+})();
+</script>
+  <script>/**
+ * audio.js — 100% procedural Web Audio. No sample files.
+ *   whoosh   launch (filtered noise sweep + rising sine)
+ *   hum      continuous gravity hum whose pitch/volume follows the pull
+ *   chime    crystal shatter (pentatonic note climbs with the combo)
+ *   explosion unstable star / death
+ *   bounce, land, sling, click, win, over
+ * Browsers require a user gesture to start audio, so init() is called on the
+ * first pointer event.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+
+  let ctx = null, master = null, noiseBuf = null;
+  let hum = null;
+  let muted = !!GS.Save.data.muted;
+
+  // C-major pentatonic, in semitones above C5 — keeps combos sounding musical.
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  const C5 = 523.25;
+  const semi = (n) => C5 * Math.pow(2, n / 12);
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.8;
+      const comp = ctx.createDynamicsCompressor();
+      master.connect(comp); comp.connect(ctx.destination);
+      // 1 second of white noise, reused by every noise-based effect
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ctx = null; }
+  }
+
+  function ok() { return ctx && !muted && ctx.state !== 'closed'; }
+
+  /** Envelope helper: quick attack, exponential decay. */
+  function env(g, t, peak, attack, decay) {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  }
+
+  function tone(type, f0, f1, t, dur, peak, dest) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    env(g, t, peak, 0.008, dur);
+    o.connect(g); g.connect(dest || master);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function noise(t, dur, peak, type, f0, f1, q) {
+    const s = ctx.createBufferSource();
+    s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type; f.Q.value = q || 1;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    env(g, t, peak, 0.01, dur);
+    s.connect(f); f.connect(g); g.connect(master);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+
+  const A = (GS.Audio = {
+    init,
+    isMuted: () => muted,
+    setMuted(m) {
+      muted = !!m;
+      GS.Save.data.muted = muted; GS.Save.save();
+      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02);
+      if (muted) A.humStop();
+    },
+
+    whoosh(power) {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      noise(t, 0.38, 0.35 + power * 0.25, 'bandpass', 280, 2600 + power * 1500, 1.4);
+      tone('sine', 180, 520 + power * 500, t, 0.3, 0.16);
+    },
+
+    /** Start the gravity hum (oscillators run until humStop). */
+    humStart() {
+      if (!ok() || hum) return;
+      const t = ctx.currentTime;
+      const g = ctx.createGain();
+      g.gain.value = 0.0001;
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+      o1.type = 'sine'; o2.type = 'triangle';
+      o1.frequency.value = 62; o2.frequency.value = 93;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 400;
+      o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master);
+      o1.start(t); o2.start(t);
+      hum = { o1, o2, g, lp };
+    },
+    /** level 0..1 — call every frame while flying. */
+    humSet(level) {
+      if (!hum || !ctx) return;
+      const t = ctx.currentTime;
+      hum.g.gain.setTargetAtTime(level * level * 0.22 + 0.0001, t, 0.05);
+      hum.o1.frequency.setTargetAtTime(58 + level * 70, t, 0.06);
+      hum.o2.frequency.setTargetAtTime(88 + level * 105, t, 0.06);
+      hum.lp.frequency.setTargetAtTime(300 + level * 900, t, 0.06);
+    },
+    humStop() {
+      if (!hum || !ctx) { hum = null; return; }
+      const h = hum; hum = null;
+      const t = ctx.currentTime;
+      h.g.gain.setTargetAtTime(0.0001, t, 0.05);
+      h.o1.stop(t + 0.3); h.o2.stop(t + 0.3);
+    },
+
+    chime(combo) {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      const n = SCALE[Math.min(SCALE.length - 1, Math.max(0, combo - 1))];
+      const f = semi(n);
+      tone('sine', f, f, t, 0.55, 0.28);
+      tone('sine', f * 2, f * 2, t, 0.4, 0.1);
+      tone('triangle', f * 3.01, f * 3.01, t + 0.02, 0.25, 0.05);
+    },
+    shatter(combo) {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      noise(t, 0.18, 0.28, 'highpass', 3000, 6500, 0.8);
+      tone('square', 1400, 300, t, 0.1, 0.05);
+      A.chime(combo);
+    },
+    sling() {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      tone('sawtooth', 220, 880, t, 0.22, 0.08);
+      noise(t, 0.2, 0.14, 'bandpass', 600, 3200, 2);
+    },
+    bounce() {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      tone('sine', 880, 1500, t, 0.18, 0.25);
+      tone('triangle', 1760, 2400, t, 0.1, 0.08);
+    },
+    land() {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      tone('sine', 190, 55, t, 0.22, 0.4);
+      noise(t, 0.1, 0.12, 'lowpass', 900, 150, 0.7);
+    },
+    fuse() {
+      if (!ok()) return;
+      tone('square', 1200, 1200, ctx.currentTime, 0.05, 0.06);
+    },
+    explosion(big) {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      noise(t, big ? 1.0 : 0.7, 0.7, 'lowpass', 2200, 70, 0.8);
+      tone('sine', 120, 28, t, big ? 0.9 : 0.6, 0.7);
+      tone('sawtooth', 300, 40, t, 0.4, 0.12);
+    },
+    over() {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      A.humStop();
+      tone('sawtooth', 440, 90, t, 0.8, 0.16);
+      noise(t, 0.5, 0.2, 'lowpass', 1500, 100, 0.8);
+    },
+    win() {
+      if (!ok()) return;
+      const t = ctx.currentTime;
+      [0, 4, 7, 12, 16].forEach((n, i) => {
+        const f = semi(n);
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        env(g, t + i * 0.09, 0.22, 0.01, 0.5);
+        o.connect(g); g.connect(master);
+        o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.6);
+      });
+    },
+    click() {
+      if (!ok()) return;
+      tone('square', 660, 880, ctx.currentTime, 0.06, 0.07);
+    }
+  });
+})();
+</script>
+  <script>/**
+ * entities.js — game objects and how they draw themselves.
+ *   Planet (standard / ice / unstable star), Crystal, Asteroid, Laser,
+ *   plus drawCore() for the player's Energy Core.
+ * Entities hold state only; physics lives in physics.js and rules in game.js.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { C, U } = GS;
+  const TAU = U.TAU;
+
+  let nextId = 1;
+  const Ent = (GS.Ent = {});
+
+  /* ================================================================== */
+  /* Planet                                                               */
+  /* ================================================================== */
+  class Planet {
+    constructor(o) {
+      this.id = nextId++;
+      this.x = o.x; this.y = o.y; this.r = o.r;
+      this.type = o.type || 'standard';
+      const T = C.PLANET[this.type];
+      this.color = T.color;
+      this.pull = T.pull;
+      this.field = this.r * T.fieldMul + T.fieldAdd;   // gravity ring radius
+      this.cLight = U.mix(this.color, '#ffffff', 0.55);
+      this.cDark = U.mix(this.color, '#07031a', 0.66);
+      this.isStart = !!o.start;
+      this.visited = !!o.start;
+      this.dead = false;
+      this.fuse = -1;            // star countdown (seconds), -1 = not lit
+      this.flash = 0;            // landing flash
+      this.spin = Math.random() * TAU;
+      this.craters = [];
+      for (let i = 0; i < 4; i++) {
+        this.craters.push({ a: Math.random() * TAU, d: 0.15 + Math.random() * 0.6, s: 0.1 + Math.random() * 0.18 });
+      }
+      this.blast = this.r + C.STAR_BLAST;
+    }
+
+    draw(ctx, t) {
+      if (this.dead) return;
+      const { x, y, r, color, field } = this;
+      const lit = this.fuse >= 0;
+      const warn = lit ? 0.5 + 0.5 * Math.sin(t * (10 + (C.STAR_FUSE - this.fuse) * 14)) : 0;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // --- gravity well: soft fill + dashed outer ring + inward-flowing rings
+      const g = ctx.createRadialGradient(0, 0, r, 0, 0, field);
+      g.addColorStop(0, U.rgba(color, 0.2));
+      g.addColorStop(1, U.rgba(color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, field, 0, TAU); ctx.fill();
+
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 9]);
+      ctx.lineDashOffset = -t * 22;
+      ctx.strokeStyle = U.rgba(color, 0.55);
+      ctx.beginPath(); ctx.arc(0, 0, field, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.lineWidth = 1.2;
+      for (let k = 0; k < 3; k++) {
+        const ph = (t * 0.32 + k / 3) % 1;          // 0 outside -> 1 at surface
+        const rr = field - (field - r * 1.1) * ph;
+        ctx.strokeStyle = U.rgba(color, 0.32 * (1 - ph) * (ph < 0.1 ? ph * 10 : 1));
+        ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
+      }
+
+      // --- blast warning for a lit star
+      if (lit) {
+        ctx.strokeStyle = 'rgba(255,80,80,' + (0.25 + warn * 0.45) + ')';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath(); ctx.arc(0, 0, this.blast, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // --- star corona
+      ctx.globalCompositeOperation = 'lighter';
+      if (this.type === 'star') {
+        ctx.save();
+        ctx.rotate(t * 0.6 + this.spin);
+        ctx.fillStyle = U.rgba('#ffd27a', 0.55 + warn * 0.4);
+        for (let i = 0; i < 10; i++) {
+          ctx.rotate(TAU / 10);
+          const len = r * (1.28 + 0.1 * Math.sin(t * 3 + i * 1.7) + warn * 0.25);
+          ctx.beginPath();
+          ctx.moveTo(r * 0.9, -r * 0.1); ctx.lineTo(len, 0); ctx.lineTo(r * 0.9, r * 0.1);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      GS.Sprites.drawGlow(ctx, 0, 0, r * 2.3, lit ? '#ff6a4a' : color, 0.55 + this.flash * 0.4 + warn * 0.3);
+      ctx.globalCompositeOperation = 'source-over';
+
+      // --- body
+      const bg = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+      bg.addColorStop(0, lit ? U.mix(this.cLight, '#ff8866', warn * 0.7) : this.cLight);
+      bg.addColorStop(0.55, color);
+      bg.addColorStop(1, this.cDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+      if (this.type === 'standard') {
+        ctx.fillStyle = U.rgba(this.cDark, 0.35);
+        for (const c of this.craters) {
+          ctx.beginPath();
+          ctx.arc(Math.cos(c.a + this.spin) * c.d * r, Math.sin(c.a + this.spin) * c.d * r, c.s * r, 0, TAU);
+          ctx.fill();
+        }
+      } else if (this.type === 'ice') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = this.spin + (i * TAU) / 6;
+          ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = this.spin + (i * TAU) / 6;
+          const px = Math.cos(a) * r * 0.55, py = Math.sin(a) * r * 0.55;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+        // glint
+        const sx = Math.sin(t * 1.4 + this.spin) * r * 0.5;
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(sx - 2, -r, 4, r * 2);
+      } else {
+        ctx.fillStyle = U.rgba('#ffffff', 0.18 + warn * 0.3);
+        ctx.beginPath(); ctx.arc(-r * 0.2, -r * 0.2, r * 0.45, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+
+      // --- rim light
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = U.rgba(this.cLight, 0.8);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+
+      // --- fuse countdown arc
+      if (lit) {
+        const k = U.clamp01(this.fuse / C.STAR_FUSE);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+      }
+      ctx.restore();
+      this.flash = Math.max(0, this.flash - 0.05);
+    }
+  }
+
+  /* ================================================================== */
+  /* Crystal                                                              */
+  /* ================================================================== */
+  class Crystal {
+    constructor(x, y) {
+      this.x = x; this.y = y;
+      this.r = 16;                       // pickup radius (generous: feels good)
+      this.alive = true;
+      this.phase = Math.random() * TAU;
+    }
+    draw(ctx, t) {
+      if (!this.alive) return;
+      const bob = Math.sin(t * 2.2 + this.phase) * 3;
+      const x = this.x, y = this.y + bob;
+      ctx.globalCompositeOperation = 'lighter';
+      GS.Sprites.drawGlow(ctx, x, y, 34, C.CRYSTAL_COLOR, 0.65 + 0.2 * Math.sin(t * 5 + this.phase));
+      ctx.globalCompositeOperation = 'source-over';
+      const sx = 0.55 + 0.45 * Math.abs(Math.cos(t * 1.6 + this.phase)); // fake 3D spin
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(sx, 1);
+      ctx.rotate(Math.PI / 4 * 0 + 0);
+      const h = 14, w = 9;
+      ctx.beginPath();
+      ctx.moveTo(0, -h); ctx.lineTo(w, 0); ctx.lineTo(0, h); ctx.lineTo(-w, 0); ctx.closePath();
+      const g = ctx.createLinearGradient(-w, -h, w, h);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.5, C.CRYSTAL_COLOR);
+      g.addColorStop(1, '#a23dd0');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(0, h); ctx.moveTo(-w, 0); ctx.lineTo(w, 0);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* ================================================================== */
+  /* Asteroid (oscillating along a path)                                  */
+  /* ================================================================== */
+  class Asteroid {
+    constructor(o) {
+      this.kind = 'ast';
+      this.cx = o.x; this.cy = o.y;
+      this.ax = o.ax || 0; this.ay = o.ay || 0;       // oscillation amplitude
+      this.sp = o.sp || 1; this.ph = o.ph || 0;
+      this.r = o.r || 15;
+      this.x = this.cx; this.y = this.cy;
+      this.rot = Math.random() * TAU;
+      this.near = -1;                                  // flight id of last near-miss
+      this.verts = [];
+      const n = 9;
+      for (let i = 0; i < n; i++) this.verts.push(0.78 + Math.random() * 0.4);
+      this.reach = Math.max(Math.abs(this.ax), Math.abs(this.ay)) + this.r;
+    }
+    update(t) {
+      const s = Math.sin(t * this.sp + this.ph);
+      this.x = this.cx + this.ax * s;
+      this.y = this.cy + this.ay * s;
+      this.rot += 0.012 * this.sp;
+    }
+    hits(b) { return Math.hypot(b.x - this.x, b.y - this.y) < this.r + C.CORE_R * 0.75; }
+    nearMiss(b) { return Math.hypot(b.x - this.x, b.y - this.y) < this.r + C.CORE_R + 14; }
+    draw(ctx) {
+      const n = this.verts.length;
+      ctx.globalCompositeOperation = 'lighter';
+      GS.Sprites.drawGlow(ctx, this.x, this.y, this.r * 2.6, C.HAZARD_COLOR, 0.5);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = this.rot + (i * TAU) / n;
+        const px = this.x + Math.cos(a) * this.r * this.verts[i];
+        const py = this.y + Math.sin(a) * this.r * this.verts[i];
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#1b0f2b'; ctx.fill();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = C.HAZARD_COLOR; ctx.stroke();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,160,170,0.5)';
+      ctx.beginPath(); ctx.arc(this.x - this.r * 0.25, this.y - this.r * 0.2, this.r * 0.3, 0, TAU); ctx.stroke();
+    }
+  }
+
+  /* ================================================================== */
+  /* Laser: 'gate' (two emitters, beam pulses on/off) or 'spin' (sweeper) */
+  /* ================================================================== */
+  class Laser {
+    constructor(o) {
+      this.kind = o.k === 'spin' ? 'spin' : 'gate';
+      this.near = -1;
+      if (this.kind === 'gate') {
+        this.x1 = o.x1; this.y1 = o.y1; this.x2 = o.x2; this.y2 = o.y2;
+        this.period = o.period || 2.6;
+        this.duty = o.duty || 0.5;           // fraction of period that is ON
+        this.ph = o.ph || 0;
+        this.reach = Math.max(Math.hypot(this.x2 - this.x1, this.y2 - this.y1) / 2, 10);
+        this.cx = (this.x1 + this.x2) / 2; this.cy = (this.y1 + this.y2) / 2;
+      } else {
+        this.cx = o.x; this.cy = o.y; this.len = o.len || 80;
+        this.sp = o.sp || 1.2; this.ph = o.ph || 0;
+        this.ang = this.ph;
+        this.x1 = this.cx - Math.cos(this.ang) * this.len; this.y1 = this.cy - Math.sin(this.ang) * this.len;
+        this.x2 = this.cx + Math.cos(this.ang) * this.len; this.y2 = this.cy + Math.sin(this.ang) * this.len;
+        this.reach = this.len;
+      }
+      this.on = true; this.warn = false;
+    }
+    update(t) {
+      if (this.kind === 'gate') {
+        const k = (((t + this.ph) % this.period) + this.period) % this.period / this.period;
+        this.on = k < this.duty;
+        const toOn = (1 - k) * this.period;                // seconds until next ON
+        this.warn = !this.on && toOn < 0.55;
+      } else {
+        this.ang = this.ph + t * this.sp;
+        const c = Math.cos(this.ang) * this.len, s = Math.sin(this.ang) * this.len;
+        this.x1 = this.cx - c; this.y1 = this.cy - s; this.x2 = this.cx + c; this.y2 = this.cy + s;
+        this.on = true;
+      }
+    }
+    hits(b) {
+      return this.on && GS.Physics.distToSegment(b.x, b.y, this.x1, this.y1, this.x2, this.y2) < C.CORE_R * 0.75 + 2;
+    }
+    nearMiss(b) {
+      return this.on && GS.Physics.distToSegment(b.x, b.y, this.x1, this.y1, this.x2, this.y2) < C.CORE_R + 12;
+    }
+    draw(ctx, t) {
+      const col = C.HAZARD_COLOR;
+      ctx.globalCompositeOperation = 'lighter';
+      if (this.on) {
+        const w = 1 + 0.12 * Math.sin(t * 40);
+        ctx.strokeStyle = U.rgba(col, 0.28); ctx.lineWidth = 14 * w; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(this.x1, this.y1); ctx.lineTo(this.x2, this.y2); ctx.stroke();
+        ctx.strokeStyle = U.rgba('#ff9aa8', 0.9); ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(this.x1, this.y1); ctx.lineTo(this.x2, this.y2); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(this.x1, this.y1); ctx.lineTo(this.x2, this.y2); ctx.stroke();
+      } else {
+        ctx.setLineDash([4, 10]);
+        ctx.strokeStyle = U.rgba(col, this.warn ? 0.35 + 0.5 * Math.abs(Math.sin(t * 22)) : 0.16);
+        ctx.lineWidth = this.warn ? 3 : 1.5;
+        ctx.beginPath(); ctx.moveTo(this.x1, this.y1); ctx.lineTo(this.x2, this.y2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      GS.Sprites.drawGlow(ctx, this.x1, this.y1, 20, col, this.on ? 0.9 : 0.4);
+      GS.Sprites.drawGlow(ctx, this.x2, this.y2, 20, col, this.on ? 0.9 : 0.4);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#1b0f2b'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      for (const p of this.kind === 'gate' ? [[this.x1, this.y1], [this.x2, this.y2]] : [[this.cx, this.cy]]) {
+        ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+    }
+  }
+
+  /* ================================================================== */
+  /* Player core                                                          */
+  /* ================================================================== */
+  function createCore() {
+    return {
+      x: 0, y: 0, vx: 0, vy: 0, nx: 0, ny: -1,
+      state: 'landed',          // 'landed' | 'flying' | 'dead'
+      planet: null,
+      well: null, wellMin: Infinity, noBoost: null, gT: 0,
+      trail: [],                // recent positions for the ribbon
+      squash: 0,
+      hue: 0
+    };
+  }
+
+  /** Draw the Energy Core, its ribbon trail and glow. */
+  function drawCore(ctx, core, t, skin) {
+    if (core.state === 'dead') return;
+    const rainbow = skin.color === 'rainbow';
+    const col = rainbow ? U.hsl(t * 120, 100, 65) : skin.color;
+    const colHex = rainbow ? '#ffffff' : skin.color;
+
+    // ribbon trail
+    const T = core.trail;
+    if (T.length > 2) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 1; i < T.length; i++) {
+        const k = i / T.length;
+        ctx.strokeStyle = rainbow ? U.hsl(t * 120 - (T.length - i) * 9, 100, 62, k * 0.7) : U.rgba(colHex, k * 0.7);
+        ctx.lineWidth = 2 + k * 8;
+        ctx.beginPath();
+        ctx.moveTo(T[i - 1].x, T[i - 1].y); ctx.lineTo(T[i].x, T[i].y);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    const pulse = 1 + 0.08 * Math.sin(t * 9);
+    const r = C.CORE_R;
+    ctx.globalCompositeOperation = 'lighter';
+    GS.Sprites.drawGlow(ctx, core.x, core.y, r * 4.2 * pulse, rainbow ? '#c8a8ff' : colHex, 0.95);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.translate(core.x, core.y);
+    if (core.state === 'flying') ctx.rotate(Math.atan2(core.vy, core.vx));
+    else ctx.rotate(Math.atan2(core.ny, core.nx) + Math.PI / 2);
+    const sq = core.squash;
+    ctx.scale(1 + sq * 0.5 + (core.state === 'flying' ? 0.18 : 0), 1 - sq * 0.4);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
+    ctx.restore();
+    core.squash *= 0.86;
+  }
+
+  /* ================================================================== */
+  /* Factories from plain data (used by levelgen + stage definitions)     */
+  /* ================================================================== */
+  Ent.Planet = Planet;
+  Ent.Crystal = Crystal;
+  Ent.Asteroid = Asteroid;
+  Ent.Laser = Laser;
+  Ent.createCore = createCore;
+  Ent.drawCore = drawCore;
+  Ent.makeHazard = function (o) {
+    return o.k === 'ast' ? new Asteroid(o) : new Laser(o);
+  };
+})();
+</script>
+  <script>/**
+ * levelgen.js — level content.
+ *   1. Endless Climb: a seeded procedural generator that streams planet
+ *      clusters upward forever and ramps difficulty with height.
+ *   2. Stage Mode: five handcrafted levels (data only).
+ *
+ * Both fill a "world" object: { planets[], crystals[], hazards[] }.
+ * Design coordinates are in a 480x854 box, y grows downward, so "up the
+ * screen" means decreasing y.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { C, U, Ent } = GS;
+  const W = C.W;
+
+  const Gen = (GS.Gen = {});
+
+  /* ================================================================== */
+  /* Endless generator                                                    */
+  /* ================================================================== */
+  Gen.START_Y = 700;
+
+  /** Difficulty 0..1 from climbed height (px). Reaches 1 at ~9000 px. */
+  Gen.difficulty = (height) => U.clamp01(height / 9000);
+
+  Gen.createEndless = function (seed) {
+    const rnd = U.mulberry32(seed);
+    const R = (a, b) => a + (b - a) * rnd();
+    const st = { last: null, lastType: 'standard', count: 0 };
+
+    const diffAt = (y) => Gen.difficulty(Gen.START_Y - y);
+
+    /** True if a circle at (x,y,rad) keeps `pad` clear of every planet. */
+    function clear(world, x, y, rad, pad) {
+      for (const p of world.planets) {
+        if (Math.abs(p.y - y) > 400) continue;
+        if (Math.hypot(p.x - x, p.y - y) < p.r + rad + pad) return false;
+      }
+      return true;
+    }
+
+    function addCrystals(world, a, p, d) {
+      // Straight-line crystals between the two planets (jittered sideways).
+      const roll = rnd();
+      const n = roll < 0.25 ? 0 : roll < 0.65 ? 1 : roll < 0.92 ? 2 : 3;
+      const dx = p.x - a.x, dy = p.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const px = -dy / len, py = dx / len;
+      for (let i = 0; i < n; i++) {
+        const t = 0.28 + (0.44 * (i + rnd() * 0.6)) / Math.max(1, n);
+        const off = R(-48, 48);
+        const x = a.x + dx * t + px * off, y = a.y + dy * t + py * off;
+        if (x > 24 && x < W - 24 && clear(world, x, y, 16, 6)) world.crystals.push(new Ent.Crystal(x, y));
+      }
+      // An orbit arc around the new planet rewards curving through its well.
+      if (rnd() < 0.3 + 0.1 * d) {
+        const base = Math.atan2(a.y - p.y, a.x - p.x) + (rnd() < 0.5 ? 1 : -1) * R(0.9, 1.5);
+        const rad = p.r + (p.field - p.r) * 0.5;
+        for (let i = 0; i < 4; i++) {
+          const ang = base + (i - 1.5) * 0.34;
+          const x = p.x + Math.cos(ang) * rad, y = p.y + Math.sin(ang) * rad;
+          if (x > 24 && x < W - 24) world.crystals.push(new Ent.Crystal(x, y));
+        }
+      }
+    }
+
+    function addHazard(world, a, p, d) {
+      if (rnd() > 0.1 + 0.55 * d || d < 0.03) return;
+      const dx = p.x - a.x, dy = p.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const px = -dy / len, py = dx / len;
+      const t = R(0.38, 0.62);
+      const side = R(-45, 45);
+      const cx = a.x + dx * t + px * side, cy = a.y + dy * t + py * side;
+      const roll = rnd();
+      let h;
+      if (d > 0.4 && roll < 0.28) {
+        h = { k: 'spin', x: cx, y: cy, len: R(52, 72), sp: R(0.9, 1.6) * (rnd() < 0.5 ? 1 : -1), ph: R(0, 6) };
+        h.reach = h.len;
+      } else if (d > 0.18 && roll < 0.55) {
+        const half = R(70, 100);
+        const gx = U.clamp(cx, half + 20, W - half - 20);
+        h = { k: 'gate', x1: gx - half, y1: cy, x2: gx + half, y2: cy, period: R(2.2, 3), duty: R(0.4, 0.55), ph: R(0, 3) };
+        h.reach = half;
+      } else {
+        const amp = R(55, 95);
+        h = { k: 'ast', x: cx, y: cy, ax: amp * (rnd() < 0.7 ? 1 : 0.4), ay: amp * 0.25 * (rnd() < 0.5 ? 1 : -1),
+          sp: R(0.8, 1.5) * (1 + 0.35 * d), ph: R(0, 6), r: R(12, 19) };
+        h.reach = amp + h.r;
+      }
+      // keep hazards away from planet surfaces so landings stay fair
+      for (const q of world.planets) {
+        if (Math.abs(q.y - cy) > 300) continue;
+        if (Math.hypot(q.x - cx, q.y - cy) < h.reach + q.r + 22) return;
+      }
+      world.hazards.push(Ent.makeHazard(h));
+    }
+
+    function addSegment(world) {
+      const last = st.last;
+      const d = diffAt(last.y);
+      let p = null;
+      for (let attempt = 0; attempt < 8 && !p; attempt++) {
+        const gap = R(170, 232) * (1 + 0.22 * d);
+        let ang = R(-0.95, 0.95);
+        const r = R(26, 40) * (1 - 0.18 * d);
+        const margin = r + 34;
+        let x = last.x + Math.sin(ang) * gap;
+        const y = last.y - Math.cos(ang) * gap;
+        if (x < margin || x > W - margin) x = last.x - Math.sin(ang) * gap;
+        x = U.clamp(x, margin, W - margin);
+        if (!clear(world, x, y, r, 28)) continue;
+
+        // Type roll. Special planets are always followed by a standard one.
+        let type = 'standard';
+        if (st.count >= 3 && (st.lastType === 'standard' || rnd() < 0.25)) {
+          const ps = U.lerp(0.74, 0.46, d), pi = U.lerp(0.16, 0.3, d);
+          const roll = rnd();
+          type = roll < ps ? 'standard' : roll < ps + pi ? 'ice' : 'star';
+          if (st.lastType === 'star' && type === 'star') type = 'standard';
+        }
+        p = new Ent.Planet({ x, y, r, type });
+      }
+      if (!p) { // extremely crowded: force a simple standard planet straight up
+        p = new Ent.Planet({ x: U.clamp(last.x, 70, W - 70), y: last.y - 210, r: 30, type: 'standard' });
+      }
+      world.planets.push(p);
+
+      // After an ice planet, drop a standard "catch" planet beside it so a
+      // bounced core always has somewhere safe to land.
+      if (p.type === 'ice') {
+        const dir = p.x < W / 2 ? 1 : -1;
+        const sx = p.x + dir * R(135, 175), sy = p.y + R(-70, 30);
+        if (sx > 50 && sx < W - 50 && clear(world, sx, sy, 28, 26)) {
+          world.planets.push(new Ent.Planet({ x: sx, y: sy, r: R(24, 30), type: 'standard' }));
+        }
+      }
+
+      addCrystals(world, last, p, d);
+      addHazard(world, last, p, d);
+      st.last = p; st.lastType = p.type; st.count++;
+    }
+
+    return {
+      /** Seed the world with the start planet and the first screens. */
+      init(world) {
+        const start = new Ent.Planet({ x: W / 2, y: Gen.START_Y, r: 38, type: 'standard', start: true });
+        world.planets.push(start);
+        st.last = start;
+        this.extend(world, -1700);
+        return start;
+      },
+      /** Generate content until the world reaches up to topY. */
+      extend(world, topY) {
+        let guard = 0;
+        while (st.last.y > topY && guard++ < 60) addSegment(world);
+      }
+    };
+  };
+
+  /* ================================================================== */
+  /* Stage mode: five handcrafted levels                                  */
+  /* ================================================================== */
+  Gen.STAGES = [
+    {
+      name: 'First Light',
+      hint: 'Curve through the rings to grab every crystal',
+      launches: 5, par: 4,
+      planets: [
+        { x: 240, y: 730, r: 36, type: 'standard', start: true },
+        { x: 110, y: 470, r: 32, type: 'standard' },
+        { x: 350, y: 250, r: 32, type: 'standard' }
+      ],
+      crystals: [[170, 600], [230, 380], [410, 290]],
+      hazards: []
+    },
+    {
+      name: 'Ice Slide',
+      hint: 'Ice planets bounce you onward at 1.4x speed',
+      launches: 4, par: 3,
+      planets: [
+        { x: 110, y: 740, r: 34, type: 'standard', start: true },
+        { x: 370, y: 520, r: 34, type: 'ice' },
+        { x: 120, y: 320, r: 32, type: 'standard' },
+        { x: 360, y: 140, r: 28, type: 'standard' }
+      ],
+      crystals: [[260, 650], [245, 430], [260, 240], [280, 160]],
+      hazards: []
+    },
+    {
+      name: 'Rockfall',
+      hint: 'Time your shot past the drifting asteroids',
+      launches: 6, par: 5,
+      planets: [
+        { x: 240, y: 750, r: 36, type: 'standard', start: true },
+        { x: 100, y: 550, r: 30, type: 'standard' },
+        { x: 380, y: 440, r: 30, type: 'standard' },
+        { x: 190, y: 220, r: 32, type: 'standard' }
+      ],
+      crystals: [[170, 660], [250, 520], [300, 330], [250, 175], [90, 330]],
+      hazards: [
+        { k: 'ast', x: 240, y: 600, ax: 90, ay: 0, sp: 1.1, ph: 0, r: 15 },
+        { k: 'ast', x: 290, y: 330, ax: 100, ay: 20, sp: 1.3, ph: 2, r: 17 }
+      ]
+    },
+    {
+      name: 'Unstable Ground',
+      hint: 'Stars explode 2 seconds after you land. Keep moving!',
+      launches: 5, par: 4,
+      planets: [
+        { x: 120, y: 750, r: 34, type: 'standard', start: true },
+        { x: 340, y: 590, r: 34, type: 'star' },
+        { x: 130, y: 400, r: 30, type: 'standard' },
+        { x: 350, y: 215, r: 30, type: 'star' }
+      ],
+      crystals: [[240, 700], [240, 500], [240, 300], [405, 245], [80, 320]],
+      hazards: [
+        { k: 'gate', x1: 140, y1: 490, x2: 340, y2: 490, period: 2.8, duty: 0.45, ph: 0 }
+      ]
+    },
+    {
+      name: 'Gauntlet',
+      hint: 'Everything at once. Plan every launch.',
+      launches: 7, par: 5,
+      planets: [
+        { x: 240, y: 770, r: 36, type: 'standard', start: true },
+        { x: 90, y: 590, r: 28, type: 'standard' },
+        { x: 380, y: 510, r: 32, type: 'ice' },
+        { x: 130, y: 330, r: 30, type: 'star' },
+        { x: 360, y: 210, r: 28, type: 'standard' },
+        { x: 150, y: 90, r: 26, type: 'standard' }
+      ],
+      crystals: [[165, 690], [240, 560], [250, 420], [250, 250], [270, 120], [60, 440], [420, 340]],
+      hazards: [
+        { k: 'spin', x: 240, y: 440, len: 60, sp: 1.3, ph: 0 },
+        { k: 'ast', x: 240, y: 170, ax: 80, ay: 0, sp: 1.4, ph: 1, r: 14 },
+        { k: 'gate', x1: 150, y1: 660, x2: 330, y2: 660, period: 2.6, duty: 0.4, ph: 1 }
+      ]
+    }
+  ];
+
+  /** Build a fresh world object from stage data. Returns { world, start }. */
+  Gen.buildStage = function (index) {
+    const s = Gen.STAGES[index];
+    const world = { planets: [], crystals: [], hazards: [] };
+    let start = null;
+    for (const p of s.planets) {
+      const pl = new Ent.Planet(p);
+      if (p.start) start = pl;
+      world.planets.push(pl);
+    }
+    for (const c of s.crystals) world.crystals.push(new Ent.Crystal(c[0], c[1]));
+    for (const h of s.hazards) world.hazards.push(Ent.makeHazard(h));
+    return { world, start, stage: s };
+  };
+})();
+</script>
+  <script>/**
+ * render.js — all canvas drawing. Reads game state, never mutates it.
+ *   - responsive fit of the 480x854 design box to any screen
+ *   - parallax neon-space background
+ *   - world pass (planets, crystals, hazards, core, aim line, FX)
+ *   - screen-space overlays (danger edges, bullet-time vignette, flash)
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { C, U, FX, Ent } = GS;
+  const TAU = U.TAU;
+
+  let canvas, ctx;
+  const V = { scale: 1, offX: 0, offY: 0, cw: 1, ch: 1, dpr: 1 };
+  let bgGrad = null, vignette = null;
+  const stars = [];
+
+  function initStars() {
+    stars.length = 0;
+    for (let layer = 0; layer < 3; layer++) {
+      const n = [70, 50, 28][layer];
+      for (let i = 0; i < n; i++) {
+        stars.push({
+          x: Math.random(), y: Math.random(), layer,
+          s: [1, 1.6, 2.4][layer], tw: Math.random() * TAU,
+          c: ['#9aa8ff', '#ffffff', '#ffc2f2'][(Math.random() * 3) | 0]
+        });
+      }
+    }
+  }
+
+  const Render = (GS.Render = {
+    V,
+    init(c) {
+      canvas = c;
+      ctx = canvas.getContext('2d', { alpha: false });
+      initStars();
+      Render.resize();
+    },
+
+    resize() {
+      const rect = canvas.getBoundingClientRect();
+      V.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.max(1, Math.round(rect.width * V.dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * V.dpr));
+      V.cw = canvas.width; V.ch = canvas.height;
+      V.scale = Math.min(V.cw / C.W, V.ch / C.H);
+      V.offX = (V.cw - C.W * V.scale) / 2;
+      V.offY = (V.ch - C.H * V.scale) / 2;
+
+      bgGrad = ctx.createLinearGradient(0, 0, 0, V.ch);
+      bgGrad.addColorStop(0, '#03010c');
+      bgGrad.addColorStop(0.55, '#0a0524');
+      bgGrad.addColorStop(1, '#150a3c');
+      vignette = ctx.createRadialGradient(V.cw / 2, V.ch / 2, Math.min(V.cw, V.ch) * 0.25, V.cw / 2, V.ch / 2, Math.max(V.cw, V.ch) * 0.75);
+      vignette.addColorStop(0, 'rgba(10,20,60,0)');
+      vignette.addColorStop(1, 'rgba(2,0,12,0.85)');
+    },
+
+    /** Visible world rectangle for a given camera Y (top of the design box). */
+    visible(camY) {
+      return {
+        x0: -V.offX / V.scale, x1: (V.cw - V.offX) / V.scale,
+        y0: camY - V.offY / V.scale, y1: camY + (V.ch - V.offY) / V.scale
+      };
+    },
+
+    /** Screen delta (CSS px) -> world delta. */
+    cssToWorld(d) { return (d * V.dpr) / V.scale; },
+
+    drawBackground(camY, t) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, V.cw, V.ch);
+
+      // soft nebula blobs, slow parallax
+      ctx.globalCompositeOperation = 'lighter';
+      const neb = [
+        ['#5b2bd6', 0.22, 0.2, 0.65, 0.05], ['#d62b9a', 0.8, 0.55, 0.6, 0.07], ['#2b7dd6', 0.3, 0.9, 0.7, 0.04]
+      ];
+      for (const n of neb) {
+        const y = (((n[2] * V.ch - camY * n[4] * V.scale) % (V.ch * 1.4)) + V.ch * 1.4) % (V.ch * 1.4) - V.ch * 0.2;
+        const r = n[3] * V.cw;
+        GS.Sprites.drawGlow(ctx, n[1] * V.cw, y, r, n[0], 0.13);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      // star layers
+      const par = [0.04, 0.1, 0.2];
+      for (const s of stars) {
+        const py = (((s.y * V.ch - camY * par[s.layer] * V.scale) % V.ch) + V.ch) % V.ch;
+        const a = 0.45 + 0.4 * Math.sin(t * 1.6 + s.tw);
+        ctx.globalAlpha = a * (0.5 + s.layer * 0.25);
+        ctx.fillStyle = s.c;
+        const sz = s.s * V.dpr;
+        ctx.fillRect(s.x * V.cw, py, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+    },
+
+    /**
+     * Draw a full frame.
+     * S = game state, see game.js. Needs: camY, t, planets, crystals, hazards,
+     * core, aim, timeScale, mode, dangerEdges
+     */
+    draw(S) {
+      const t = S.t;
+      Render.drawBackground(S.camY, S.clock);
+
+      const sh = FX.shakeOffset(V.scale);
+      ctx.setTransform(V.scale, 0, 0, V.scale, V.offX + sh.x, V.offY - S.camY * V.scale + sh.y);
+      const vis = Render.visible(S.camY);
+      const y0 = vis.y0 - 160, y1 = vis.y1 + 160;
+
+      // Stage playfield outline (subtle) so the box edges read as "space".
+      for (const p of S.planets) { if (p.y > y0 - p.field && p.y < y1 + p.field) p.draw(ctx, S.clock); }
+      for (const c of S.crystals) { if (c.y > y0 && c.y < y1) c.draw(ctx, S.clock); }
+      for (const h of S.hazards) { if (h.cy > y0 - 200 && h.cy < y1 + 200) h.draw(ctx, S.clock); }
+
+      if (S.core) Ent.drawCore(ctx, S.core, S.clock, S.skin);
+
+      if (S.aim && S.aim.active) Render.drawAim(S);
+
+      FX.draw(ctx);
+
+      // ----- screen space overlays
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (S.timeScale < 0.95) {
+        ctx.globalAlpha = (1 - S.timeScale) * 0.9;
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, V.cw, V.ch);
+        ctx.globalAlpha = 1;
+      }
+      if (S.danger > 0.01) Render.drawDanger(S);
+      if (FX.flash > 0.01) {
+        ctx.globalAlpha = Math.min(0.6, FX.flash);
+        ctx.fillStyle = FX.flashColor;
+        ctx.fillRect(0, 0, V.cw, V.ch);
+        ctx.globalAlpha = 1;
+      }
+    },
+
+    /** Slingshot band, power ring and dotted trajectory prediction. */
+    drawAim(S) {
+      const a = S.aim, core = S.core;
+      if (!core || core.state !== 'landed') return;
+      const skinCol = S.skin.color === 'rainbow' ? '#ffffff' : S.skin.color;
+      const len = a.len;                       // clamped drag length (world px)
+      const ux = a.ux, uy = a.uy;              // unit vector of the *launch* direction
+      const limited = a.limited;               // power capped by low energy
+      const col = limited ? '#ff6b7a' : skinCol;
+
+      ctx.globalCompositeOperation = 'lighter';
+      // elastic band: from the pulled-back handle to the core
+      const hx = core.x - ux * len, hy = core.y - uy * len;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = U.rgba(col, 0.35); ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(core.x, core.y); ctx.stroke();
+      ctx.strokeStyle = U.rgba('#ffffff', 0.8); ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(core.x, core.y); ctx.stroke();
+      GS.Sprites.drawGlow(ctx, hx, hy, 22, col, 0.85);
+
+      // power ring
+      ctx.strokeStyle = U.rgba(col, 0.9); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(core.x, core.y, 21, -Math.PI / 2, -Math.PI / 2 + TAU * a.power); ctx.stroke();
+      ctx.strokeStyle = U.rgba(col, 0.2); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(core.x, core.y, 21, 0, TAU); ctx.stroke();
+
+      // dotted prediction
+      const pr = a.pred;
+      if (pr) {
+        const pts = pr.pts, n = pts.length / 2;
+        for (let i = 0; i < n; i++) {
+          const k = 1 - i / n;
+          const r = 1.6 + k * 2.6;
+          GS.Sprites.drawGlow(ctx, pts[i * 2], pts[i * 2 + 1], r * 2.4, col, 0.25 + k * 0.7);
+          ctx.fillStyle = U.rgba('#ffffff', 0.3 + k * 0.6);
+          ctx.beginPath(); ctx.arc(pts[i * 2], pts[i * 2 + 1], r * 0.7, 0, TAU); ctx.fill();
+        }
+        // ice bounce markers
+        for (let i = 0; i < pr.bounces.length; i += 2) {
+          GS.Sprites.drawGlow(ctx, pr.bounces[i], pr.bounces[i + 1], 26, '#8bd3ff', 0.9);
+        }
+        // landing target
+        if (pr.end === 'land' && n > 0) {
+          const ex = pts[(n - 1) * 2], ey = pts[(n - 1) * 2 + 1];
+          const pulse = 1 + 0.15 * Math.sin(S.clock * 9);
+          ctx.strokeStyle = U.rgba('#ffffff', 0.9); ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(ex, ey, 9 * pulse, 0, TAU); ctx.stroke();
+        }
+      }
+      ctx.lineCap = 'butt';
+      ctx.globalCompositeOperation = 'source-over';
+    },
+
+    /** Red glow at screen edges when the core is near a lethal boundary. */
+    drawDanger(S) {
+      const e = S.dangerEdges, a = S.danger;
+      const w = V.cw * 0.16, h = V.ch * 0.14;
+      const mk = (x0, y0, x1, y1, ex) => {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, 'rgba(255,40,80,' + Math.min(0.5, a * ex) + ')');
+        g.addColorStop(1, 'rgba(255,40,80,0)');
+        return g;
+      };
+      if (e.l > 0) { ctx.fillStyle = mk(0, 0, w, 0, e.l); ctx.fillRect(0, 0, w, V.ch); }
+      if (e.r > 0) { ctx.fillStyle = mk(V.cw, 0, V.cw - w, 0, e.r); ctx.fillRect(V.cw - w, 0, w, V.ch); }
+      if (e.b > 0) { ctx.fillStyle = mk(0, V.ch, 0, V.ch - h, e.b); ctx.fillRect(0, V.ch - h, V.cw, h); }
+      if (e.t > 0) { ctx.fillStyle = mk(0, 0, 0, h, e.t); ctx.fillRect(0, 0, V.cw, h); }
+    }
+  });
+})();
+</script>
+  <script>/**
+ * ui.js — DOM HUD and menus. Knows nothing about game rules; it renders what
+ * game.js tells it and forwards button presses through the handlers object.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { C, Save } = GS;
+  const $ = (id) => document.getElementById(id);
+
+  const UI = (GS.UI = {});
+  let H = {};
+  let el = {};
+  const last = {};     // cache of last HUD values, to avoid redundant DOM writes
+  let toastTimer = 0;
+
+  UI.init = function (handlers) {
+    H = handlers;
+    el = {
+      hud: $('hud'), score: $('score'), best: $('best'), combo: $('combo'),
+      energyWrap: $('energy-wrap'), energyFill: $('energy-fill'), energyCost: $('energy-cost'),
+      launchWrap: $('launch-wrap'), pips: $('pips'), goal: $('goal'),
+      menu: $('menu'), stages: $('stages'), pause: $('pause'), over: $('over'),
+      tutorial: $('tutorial'), toast: $('toast'),
+      btnMute: $('btn-mute'), btnMenuMute: $('btn-menu-mute'), btnHaptics: $('btn-haptics'),
+      skinDot: $('skin-dot'), skinName: $('skin-name'), menuBest: $('menu-best'),
+      stageList: $('stage-list'),
+      overTitle: $('over-title'), overReason: $('over-reason'), overStars: $('over-stars'),
+      overScore: $('over-score'), overBest: $('over-best'), btnNext: $('btn-next')
+    };
+
+    const tap = (id, fn) => {
+      const b = $(id);
+      b.addEventListener('click', (e) => { e.stopPropagation(); GS.Audio.init(); GS.Audio.click(); fn(); });
+      // Swallow pointer events so UI taps never reach the game canvas.
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    };
+    tap('btn-endless', () => H.onEndless());
+    tap('btn-stages', () => H.onStages());
+    tap('btn-stages-back', () => H.onMenu());
+    tap('btn-skin', () => { UI.refreshMenu(true); });
+    tap('btn-menu-mute', () => H.onMute());
+    tap('btn-mute', () => H.onMute());
+    tap('btn-haptics', () => { Save.data.haptics = !Save.data.haptics; Save.save(); UI.refreshMenu(); GS.Haptics.vibrate(30); });
+    tap('btn-pause', () => H.onPause());
+    tap('btn-resume', () => H.onResume());
+    tap('btn-pause-restart', () => H.onRestart());
+    tap('btn-pause-menu', () => H.onMenu());
+    tap('btn-restart', () => H.onRestart());
+    tap('btn-next', () => H.onNext());
+    tap('btn-over-menu', () => H.onMenu());
+
+    UI.setMuted(GS.Audio.isMuted());
+    UI.refreshMenu();
+  };
+
+  /** Show exactly one screen: 'menu' | 'stages' | 'pause' | 'over' | null */
+  UI.show = function (name) {
+    for (const k of ['menu', 'stages', 'pause', 'over']) el[k].classList.toggle('hidden', k !== name);
+  };
+
+  UI.showHUD = function (visible, mode) {
+    el.hud.classList.toggle('hidden', !visible);
+    el.energyWrap.classList.toggle('hidden', mode !== 'endless');
+    el.launchWrap.classList.toggle('hidden', mode !== 'stage');
+    el.goal.classList.toggle('hidden', mode !== 'stage');
+    for (const k in last) delete last[k];
+  };
+
+  UI.setMuted = function (m) {
+    el.btnMute.classList.toggle('muted', m);
+    el.btnMenuMute.textContent = m ? 'SOUND OFF' : 'SOUND ON';
+  };
+
+  UI.refreshMenu = function (cycle) {
+    if (cycle) GS.Save.cycleSkin();
+    const skin = Save.skin();
+    const rainbow = skin.color === 'rainbow';
+    el.skinDot.style.background = rainbow ? 'linear-gradient(135deg,#ff6bd6,#7df9ff,#b6ff5c)' : skin.color;
+    el.skinDot.style.color = rainbow ? '#c8a8ff' : skin.color;
+    const unlockedCount = C.SKINS.filter((s) => Save.data.best >= s.unlock).length;
+    const next = C.SKINS.find((s) => Save.data.best < s.unlock);
+    el.skinName.textContent = skin.name + (next ? ' \u00b7 next @ ' + next.unlock : '');
+    el.menuBest.textContent = Save.data.best;
+    el.btnHaptics.textContent = Save.data.haptics ? 'HAPTICS ON' : 'HAPTICS OFF';
+  };
+
+  UI.buildStages = function () {
+    el.stageList.innerHTML = '';
+    const stars = Save.data.stageStars;
+    GS.Gen.STAGES.forEach((s, i) => {
+      const unlocked = i === 0 || stars[i - 1] > 0;
+      const b = document.createElement('button');
+      b.className = 'stage-card' + (unlocked ? '' : ' locked');
+      const st = stars[i] || 0;
+      b.innerHTML =
+        '<div class="num">' + (unlocked ? i + 1 : '&#128274;') + '</div>' +
+        '<div class="meta"><div class="nm">' + s.name.toUpperCase() + '</div>' +
+        '<div class="sub">' + s.crystals.length + ' crystals &middot; ' + s.launches + ' launches</div></div>' +
+        '<div class="st">' + starString(st) + '</div>';
+      b.addEventListener('click', (e) => { e.stopPropagation(); GS.Audio.init(); GS.Audio.click(); H.onStage(i); });
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      el.stageList.appendChild(b);
+    });
+  };
+
+  function starString(n) {
+    let s = '';
+    for (let i = 0; i < 3; i++) s += i < n ? '&#9733;' : '<span class="off">&#9733;</span>';
+    return s;
+  }
+
+  /**
+   * Per-frame HUD update.
+   * h = { score, best, combo, energy, cost, low, launchesLeft, launchesMax, crystalsLeft, crystalsTotal, mode }
+   */
+  UI.setHUD = function (h) {
+    if (last.score !== h.score) {
+      if (last.score !== undefined && h.score > last.score) {
+        el.score.classList.remove('bump'); void el.score.offsetWidth; el.score.classList.add('bump');
+      }
+      last.score = h.score; el.score.textContent = h.score;
+    }
+    if (last.best !== h.best) { last.best = h.best; el.best.textContent = h.best; }
+    if (last.combo !== h.combo) {
+      last.combo = h.combo;
+      el.combo.textContent = 'x' + h.combo;
+      el.combo.classList.toggle('on', h.combo > 1);
+      if (h.combo > 1) { el.combo.classList.remove('pop'); void el.combo.offsetWidth; el.combo.classList.add('pop'); }
+    }
+    if (h.mode === 'endless') {
+      const e = Math.round(h.energy);
+      if (last.energy !== e) {
+        last.energy = e;
+        el.energyFill.style.width = (e / C.ENERGY_MAX) * 100 + '%';
+        el.energyFill.classList.toggle('low', e < 22);
+      }
+      const c = Math.round(h.cost * 10) / 10;
+      if (last.cost !== c) {
+        last.cost = c;
+        // translucent block at the right end of the filled bar = what the shot will burn
+        const w = (c / C.ENERGY_MAX) * 100;
+        el.energyCost.style.width = w + '%';
+        el.energyCost.style.right = 100 - (h.energy / C.ENERGY_MAX) * 100 + '%';
+      }
+    } else {
+      const key = h.launchesLeft + '/' + h.launchesMax;
+      if (last.launch !== key) {
+        last.launch = key;
+        el.pips.innerHTML = '';
+        for (let i = 0; i < h.launchesMax; i++) {
+          const p = document.createElement('i');
+          if (i >= h.launchesLeft) p.className = 'used';
+          el.pips.appendChild(p);
+        }
+      }
+      const g = 'CRYSTALS ' + (h.crystalsTotal - h.crystalsLeft) + ' / ' + h.crystalsTotal;
+      if (last.goal !== g) { last.goal = g; el.goal.textContent = g; }
+    }
+  };
+
+  UI.toast = function (str, color, ms) {
+    el.toast.textContent = str;
+    el.toast.style.color = color || '#fff';
+    el.toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('on'), 1800);
+  };
+
+  UI.showTutorial = function (v) { el.tutorial.classList.toggle('hidden', !v); };
+
+  /**
+   * info = { win, title, reason, score, best, newBest, stars, canNext }
+   */
+  UI.showOver = function (info) {
+    el.overTitle.textContent = info.title;
+    el.overTitle.style.color = info.win ? '#63f5c0' : '#fff';
+    el.overReason.textContent = info.reason || '';
+    el.overScore.textContent = info.score;
+    el.overBest.textContent = info.newBest ? 'NEW BEST!' : 'BEST ' + info.best;
+    el.overStars.classList.toggle('hidden', info.stars === undefined);
+    if (info.stars !== undefined) el.overStars.innerHTML = starString(info.stars);
+    el.btnNext.classList.toggle('hidden', !info.canNext);
+    UI.show('over');
+  };
+})();
+</script>
+  <script>/**
+ * game.js — rules, state machine, input and the main loop.
+ *
+ * States: menu -> playing -> (dying | winning) -> over, plus paused.
+ * Physics runs on a fixed 120 Hz step scaled by the bullet-time factor, so
+ * slow motion is smooth and the simulation is deterministic.
+ */
+(function () {
+  'use strict';
+  const GS = window.GS;
+  const { C, U, Physics, FX, Audio, Gen, UI, Save, Ent, Render } = GS;
+
+  const Game = (GS.Game = {});
+
+  /** Single mutable game state, read by the renderer. */
+  const S = (Game.S = {
+    state: 'menu',            // menu | playing | paused | dying | winning | over
+    mode: null,               // 'endless' | 'stage'
+    stageIndex: 0,
+    planets: [], crystals: [], hazards: [],
+    core: null,
+    t: 0,                     // world time (scaled by bullet time)
+    clock: 0,                 // wall-clock time for pure visuals
+    camY: 0, camTarget: 0,
+    bonus: 0, height: 0, score: 0,
+    combo: 1, flightCrystals: 0, flightId: 0,
+    energy: C.ENERGY_MAX,
+    launchesLeft: 0, launchesMax: 0,
+    crystalsLeft: 0, crystalsTotal: 0,
+    timeScale: 1,
+    aim: { dragging: false, active: false, valid: false, sx: 0, sy: 0, dx: 0, dy: 0, ux: 0, uy: -1, len: 0, power: 0, limited: false, cost: 0, pred: null },
+    skin: Save.skin(),
+    danger: 0, dangerEdges: { l: 0, r: 0, t: 0, b: 0 },
+    gen: null,
+    landedTime: 0, overTimer: 0, reason: '', failTitle: 'GAME OVER',
+    menuAngle: 0
+  });
+
+  let canvas, lastTime = 0, acc = 0, pruneTick = 0, fuseTick = 0;
+
+  /* ================================================================== */
+  /* Run setup                                                            */
+  /* ================================================================== */
+  function resetRun(mode) {
+    S.mode = mode;
+    S.t = 0; S.camY = 0; S.camTarget = 0;
+    S.bonus = 0; S.height = 0; S.score = 0;
+    S.combo = 1; S.flightCrystals = 0; S.flightId = 0;
+    S.energy = C.ENERGY_MAX;
+    S.timeScale = 1; acc = 0;
+    S.landedTime = 0; S.overTimer = 0; S.reason = '';
+    S.danger = 0;
+    S.aim.dragging = S.aim.active = S.aim.valid = false;
+    S.skin = Save.skin();
+    S.core = Ent.createCore();
+    FX.reset();
+    Audio.humStop();
+  }
+
+  function placeCoreOn(planet, angle) {
+    const c = S.core;
+    c.state = 'landed'; c.planet = planet;
+    c.nx = Math.cos(angle); c.ny = Math.sin(angle);
+    c.x = planet.x + c.nx * (planet.r + C.CORE_R);
+    c.y = planet.y + c.ny * (planet.r + C.CORE_R);
+    c.vx = c.vy = 0; c.trail.length = 0;
+    c.well = null; c.noBoost = null;
+  }
+
+  Game.startEndless = function () {
+    resetRun('endless');
+    S.planets = []; S.crystals = []; S.hazards = [];
+    S.gen = Gen.createEndless((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+    const start = S.gen.init(S);
+    placeCoreOn(start, -Math.PI / 2);
+    S.state = 'playing';
+    UI.show(null); UI.showHUD(true, 'endless');
+    Save.data.plays++; Save.save();
+    UI.showTutorial(!Save.data.tutorialSeen);
+  };
+
+  Game.startStage = function (i) {
+    resetRun('stage');
+    S.stageIndex = i;
+    const b = Gen.buildStage(i);
+    S.planets = b.world.planets; S.crystals = b.world.crystals; S.hazards = b.world.hazards;
+    S.gen = null;
+    S.launchesMax = S.launchesLeft = b.stage.launches;
+    S.crystalsTotal = S.crystalsLeft = S.crystals.length;
+    placeCoreOn(b.start, -Math.PI / 2);
+    S.state = 'playing';
+    UI.show(null); UI.showHUD(true, 'stage');
+    UI.toast(b.stage.name.toUpperCase(), '#7df9ff');
+    UI.showTutorial(!Save.data.tutorialSeen && i === 0);
+  };
+
+  Game.restart = function () {
+    if (S.mode === 'stage') Game.startStage(S.stageIndex); else Game.startEndless();
+  };
+
+  Game.toMenu = function () {
+    S.state = 'menu'; S.mode = null;
+    S.aim.dragging = S.aim.active = false;
+    Audio.humStop();
+    buildMenuScene();
+    UI.showHUD(false); UI.showTutorial(false);
+    UI.refreshMenu(); UI.show('menu');
+  };
+
+  function buildMenuScene() {
+    FX.reset();
+    S.camY = 0; S.timeScale = 1;
+    S.planets = [
+      new Ent.Planet({ x: 240, y: 600, r: 48, type: 'standard' }),
+      new Ent.Planet({ x: 85, y: 330, r: 30, type: 'ice' }),
+      new Ent.Planet({ x: 395, y: 230, r: 26, type: 'star' })
+    ];
+    S.crystals = [new Ent.Crystal(170, 450), new Ent.Crystal(330, 380), new Ent.Crystal(250, 300)];
+    S.hazards = [];
+    S.core = Ent.createCore();
+    S.core.state = 'flying';
+    S.menuAngle = 0;
+  }
+
+  Game.pause = function () {
+    if (S.state !== 'playing') return;
+    S.state = 'paused'; S.aim.dragging = S.aim.active = false;
+    Audio.humStop();
+    UI.show('pause');
+  };
+  Game.resume = function () {
+    if (S.state !== 'paused') return;
+    S.state = 'playing'; UI.show(null);
+  };
+
+  /* ================================================================== */
+  /* Gameplay events                                                      */
+  /* ================================================================== */
+  function popup(x, y, str, color, size) { FX.text(x, y - 18, str, color, size); }
+
+  const COMBO_WORDS = { 3: 'TRIPLE!', 4: 'QUAD!', 5: 'MEGA COMBO!', 6: 'ULTRA!', 8: 'GODLIKE!', 10: 'COSMIC!' };
+
+  function smashCrystal(cr) {
+    const c = S.core;
+    cr.alive = false;
+    const combo = S.combo;
+    const pts = 100 * combo;
+    S.bonus += pts;
+    S.flightCrystals++;
+    S.combo++;
+
+    FX.burst(cr.x, cr.y, 22 + combo * 2, { colors: [C.CRYSTAL_COLOR, '#ffffff', '#ffd0f4'], speed: 320, life: 0.8, size: 3.2 });
+    FX.ring(cr.x, cr.y, C.CRYSTAL_COLOR, 56 + combo * 5, 0.45, 3);
+    FX.shake(Math.min(0.55, 0.2 + combo * 0.04));
+    Audio.shatter(combo);
+    GS.Haptics.vibrate(combo >= 3 ? 35 : 18);
+
+    popup(cr.x, cr.y, '+' + pts, '#ffffff', 20 + Math.min(combo, 8) * 2);
+    if (COMBO_WORDS[combo]) {
+      FX.text(c.x, c.y - 62, COMBO_WORDS[combo], combo >= 5 ? '#ffd34d' : C.CRYSTAL_COLOR, 26);
+    }
+    if (combo >= 3) FX.hitStop(45 + Math.min(combo, 9) * 9);
+    if (combo >= 5) FX.flashScreen(0.22, '#ff9be8');
+
+    if (S.mode === 'endless') {
+      S.energy = Math.min(C.ENERGY_MAX, S.energy + C.CRYSTAL_ENERGY);
+    } else {
+      S.crystalsLeft--;
+      if (S.crystalsLeft <= 0) winStage();
+    }
+  }
+
+  function onSling(ev) {
+    const c = S.core;
+    const pts = Math.round(20 + 40 * ev.close);
+    S.bonus += pts;
+    Audio.sling();
+    FX.ring(c.x, c.y, '#ffffff', 50, 0.35, 2);
+    FX.burst(c.x, c.y, 10, { color: '#ffffff', speed: 200, life: 0.4, size: 2.5 });
+    popup(c.x, c.y, 'SLINGSHOT +' + pts, '#7df9ff', 17);
+    GS.Haptics.vibrate(14);
+  }
+
+  function landOn(p) {
+    const c = S.core;
+    let nx = c.x - p.x, ny = c.y - p.y;
+    const d = Math.hypot(nx, ny) || 1;
+    nx /= d; ny /= d;
+    c.state = 'landed'; c.planet = p;
+    c.nx = nx; c.ny = ny;
+    c.x = p.x + nx * (p.r + C.CORE_R);
+    c.y = p.y + ny * (p.r + C.CORE_R);
+    c.vx = c.vy = 0;
+    c.well = null; c.noBoost = null;
+    c.squash = 1; p.flash = 1;
+    c.trail.length = 0;
+    S.landedTime = 0;
+
+    Audio.humStop(); Audio.land();
+    GS.Haptics.vibrate(12);
+    FX.burst(c.x, c.y, 12, { color: p.cLight, speed: 150, life: 0.5, size: 2.5, angle: Math.atan2(ny, nx), spread: 2.2 });
+    FX.ring(c.x, c.y, p.color, 40, 0.4, 2.5);
+    FX.shake(0.12);
+
+    // Combo survives only if this flight smashed at least one crystal.
+    if (S.flightCrystals === 0) S.combo = 1;
+    S.flightCrystals = 0;
+
+    // First time on a planet: bonus score + bigger refuel.
+    const firstTime = !p.visited;
+    if (firstTime) {
+      p.visited = true;
+      S.bonus += 50;
+      popup(c.x, c.y - 14, 'NEW PLANET +50', '#63f5c0', 15);
+    }
+    if (S.mode === 'endless') {
+      const gain = p.type === 'star' ? C.REFUEL_STAR : firstTime ? C.REFUEL_NEW : C.REFUEL_REPEAT;
+      S.energy = Math.min(C.ENERGY_MAX, S.energy + gain);
+      popup(c.x + 30, c.y + 6, '+' + gain + ' ENERGY', '#7df9ff', 13);
+    }
+    if (p.type === 'star' && p.fuse < 0) {
+      p.fuse = C.STAR_FUSE; fuseTick = 0;
+      UI.toast('UNSTABLE! LAUNCH NOW', '#ffb347');
+    }
+  }
+
+  function bounceOnIce(p) {
+    const c = S.core;
+    Physics.bounceIce(c, p);
+    Audio.bounce(); p.flash = 1;
+    FX.ring(c.x, c.y, '#8bd3ff', 60, 0.4, 3);
+    FX.burst(c.x, c.y, 16, { colors: ['#8bd3ff', '#ffffff'], speed: 260, life: 0.5, size: 2.8 });
+    FX.shake(0.14);
+    S.bonus += 30;
+    popup(c.x, c.y, 'ICE BOOST +30', '#8bd3ff', 16);
+    GS.Haptics.vibrate(18);
+  }
+
+  function explodeStar(p) {
+    p.dead = true;
+    FX.burst(p.x, p.y, 60, { colors: ['#ffb347', '#ff6a4a', '#ffffff', '#ffd27a'], speed: 520, life: 1.0, size: 4.5 });
+    FX.ring(p.x, p.y, '#ffb347', p.blast * 1.2, 0.7, 5);
+    FX.ring(p.x, p.y, '#ffffff', p.blast * 0.8, 0.45, 3);
+    FX.shake(0.9); FX.hitStop(80); FX.flashScreen(0.45, '#ffcf8a');
+    Audio.explosion(true);
+    GS.Haptics.vibrate([40, 30, 80]);
+    const c = S.core;
+    if (c.state !== 'dead' && S.state === 'playing') {
+      if (Math.hypot(c.x - p.x, c.y - p.y) < p.blast) dieNow('UNSTABLE STAR EXPLODED');
+    }
+  }
+
+  function dieNow(reason) {
+    if (S.state !== 'playing') return;
+    const c = S.core;
+    S.state = 'dying'; S.reason = reason; S.overTimer = 0.9;
+    S.failTitle = S.mode === 'stage' ? 'STAGE FAILED' : 'GAME OVER';
+    c.state = 'dead';
+    S.aim.dragging = S.aim.active = false;
+    FX.burst(c.x, c.y, 50, { colors: [S.skin.color === 'rainbow' ? '#c8a8ff' : S.skin.color, '#ffffff', '#ff6b7a'], speed: 420, life: 1.0, size: 4 });
+    FX.ring(c.x, c.y, '#ffffff', 90, 0.55, 4);
+    FX.shake(0.85); FX.hitStop(70); FX.flashScreen(0.4, '#ff5a7a');
+    Audio.explosion(false); Audio.over();
+    GS.Haptics.vibrate([60, 40, 100]);
+  }
+
+  function winStage() {
+    if (S.state !== 'playing') return;
+    S.state = 'winning'; S.overTimer = 1.2;
+    const leftover = S.launchesLeft * 150;
+    S.bonus += leftover;
+    const c = S.core;
+    FX.burst(c.x, c.y, 80, { colors: ['#63f5c0', '#ff6fd8', '#ffd34d', '#7df9ff', '#ffffff'], speed: 520, life: 1.4, size: 4, grav: 120 });
+    FX.ring(c.x, c.y, '#63f5c0', 140, 0.8, 5);
+    FX.flashScreen(0.35, '#b6ffe8');
+    Audio.win();
+    if (leftover) popup(c.x, c.y - 40, 'LAUNCH BONUS +' + leftover, '#ffd34d', 18);
+    GS.Haptics.vibrate([30, 30, 30, 30, 90]);
+  }
+
+  function finishRun() {
+    S.state = 'over';
+    const score = S.score;
+    if (S.mode === 'endless') {
+      const newBest = score > Save.data.best;
+      if (newBest) Save.data.best = score;
+      Save.data.bestHeight = Math.max(Save.data.bestHeight, S.height);
+      Save.save();
+      UI.showOver({ title: 'GAME OVER', reason: S.reason, score, best: Save.data.best, newBest });
+    } else if (S.core.state !== 'dead') {
+      // stage cleared
+      const used = S.launchesMax - S.launchesLeft;
+      const par = Gen.STAGES[S.stageIndex].par;
+      const stars = used <= par ? 3 : used <= par + 1 ? 2 : 1;
+      const i = S.stageIndex;
+      Save.data.stageStars[i] = Math.max(Save.data.stageStars[i] || 0, stars);
+      const newBest = score > (Save.data.stageBest[i] || 0);
+      if (newBest) Save.data.stageBest[i] = score;
+      Save.save();
+      UI.buildStages();
+      UI.showOver({
+        win: true, title: 'STAGE CLEAR', reason: 'LAUNCHES USED ' + used + ' / PAR ' + par,
+        score, best: Save.data.stageBest[i], newBest, stars, canNext: i < Gen.STAGES.length - 1
+      });
+    } else {
+      const i = S.stageIndex;
+      UI.showOver({ title: 'STAGE FAILED', reason: S.reason, score, best: Save.data.stageBest[i] || 0, newBest: false });
+    }
+  }
+
+  /* ================================================================== */
+  /* Aiming & launching                                                   */
+  /* ================================================================== */
+  function canAim() {
+    const c = S.core;
+    if (S.state !== 'playing' || !c || c.state !== 'landed') return false;
+    return S.mode === 'endless' ? S.energy >= C.COST_MIN : S.launchesLeft > 0;
+  }
+
+  /** Recompute power, direction and the dotted prediction from the drag. */
+  function updateAim() {
+    const a = S.aim, c = S.core;
+    if (!a.dragging || !canAim()) { a.active = false; return; }
+    const lenRaw = Math.hypot(a.dx, a.dy);
+    a.valid = lenRaw >= C.MIN_DRAG;
+    a.active = a.valid;
+    if (!a.valid) return;
+    // pull back = launch the opposite way
+    a.ux = -a.dx / lenRaw; a.uy = -a.dy / lenRaw;
+    let power = U.clamp01(lenRaw / C.MAX_DRAG);
+    a.limited = false;
+    if (S.mode === 'endless') {
+      const maxPow = U.clamp01((S.energy - C.COST_MIN) / C.COST_RANGE);
+      if (power > maxPow) { power = maxPow; a.limited = true; }
+      a.cost = Physics.launchCost(power);
+    } else a.cost = 0;
+    a.power = power;
+    a.len = Math.max(power * C.MAX_DRAG, 8);
+
+    const ls = Physics.launchState(c, a.ux, a.uy, power);
+    const vis = Render.visible(S.camY);
+    a.pred = Physics.predict(ls, S.planets, 300, 4, {
+      x0: vis.x0 - 60, x1: vis.x1 + 60, y1: vis.y1 + 60, y0: S.mode === 'stage' ? vis.y0 - 60 : -1e9
+    });
+  }
+
+  function launch() {
+    const a = S.aim, c = S.core;
+    if (!a.active || !canAim()) return;
+    const ls = Physics.launchState(c, a.ux, a.uy, a.power);
+    c.x = ls.x; c.y = ls.y; c.vx = ls.vx; c.vy = ls.vy;
+    c.well = ls.well; c.wellMin = ls.wellMin; c.noBoost = ls.noBoost;
+    c.state = 'flying'; c.trail.length = 0; c.squash = 0.8;
+    S.flightId++; S.flightCrystals = 0;
+    if (S.mode === 'endless') S.energy = Math.max(0, S.energy - Physics.launchCost(a.power));
+    else S.launchesLeft--;
+
+    Audio.humStart(); Audio.whoosh(a.power);
+    GS.Haptics.vibrate(16);
+    FX.burst(c.x, c.y, 14, { color: '#ffffff', speed: 240, life: 0.45, size: 3, angle: Math.atan2(-ls.dy, -ls.dx), spread: 1.4 });
+    FX.shake(0.06 + 0.12 * a.power);
+    if (!Save.data.tutorialSeen) { Save.data.tutorialSeen = true; Save.save(); UI.showTutorial(false); }
+    a.dragging = a.active = a.valid = false;
+  }
+
+  /* ================================================================== */
+  /* Simulation                                                           */
+  /* ================================================================== */
+  function simStep(dt) {
+    S.t += dt;
+    for (let i = 0; i < S.hazards.length; i++) S.hazards[i].update(S.t);
+    const c = S.core;
+    if (!c || c.state !== 'flying') return;
+
+    Physics.step(c, S.planets, dt);
+    if (c.slingEvent) { onSling(c.slingEvent); c.slingEvent = null; }
+
+    for (let i = 0; i < S.crystals.length; i++) {
+      const cr = S.crystals[i];
+      if (!cr.alive) continue;
+      const dx = c.x - cr.x, dy = c.y - cr.y, rr = cr.r + C.CORE_R;
+      if (dx * dx + dy * dy < rr * rr) smashCrystal(cr);
+    }
+
+    const hit = Physics.collide(c, S.planets);
+    if (hit) {
+      if (hit.type === 'ice') bounceOnIce(hit); else landOn(hit);
+      return;
+    }
+
+    if (S.state === 'playing') {
+      for (let i = 0; i < S.hazards.length; i++) {
+        const h = S.hazards[i];
+        if (h.hits(c)) { dieNow('HIT A HAZARD'); return; }
+        if (h.near !== S.flightId && h.nearMiss(c)) {
+          h.near = S.flightId; S.bonus += 25;
+          popup(c.x, c.y, 'CLOSE CALL +25', '#ff9aa8', 15);
+        }
+      }
+    }
+  }
+
+  function frameUpdate(dt, wdt) {
+    const c = S.core;
+    const vis = Render.visible(S.camY);
+
+    // star fuses tick in real time so bullet time can't be abused
+    for (const p of S.planets) {
+      if (p.fuse >= 0 && !p.dead) {
+        p.fuse -= dt;
+        fuseTick -= dt;
+        if (fuseTick <= 0) { Audio.fuse(); fuseTick = 0.25 * Math.max(0.35, p.fuse / C.STAR_FUSE); }
+        if (p.fuse <= 0) explodeStar(p);
+      }
+    }
+
+    if (c.state === 'flying') {
+      c.trail.push({ x: c.x, y: c.y });
+      if (c.trail.length > 26) c.trail.shift();
+      const rainbow = S.skin.color === 'rainbow';
+      FX.puff(c.x, c.y, rainbow ? ['#ff6bd6', '#7df9ff', '#b6ff5c', '#ffd34d'][(Math.random() * 4) | 0] : S.skin.color, 5);
+      Audio.humSet(c.gT || 0);
+
+      // out of bounds
+      if (S.state === 'playing') {
+        const m = 40;
+        if (c.x < vis.x0 - m || c.x > vis.x1 + m || c.y > vis.y1 + m || (S.mode === 'stage' && c.y < vis.y0 - m)) {
+          dieNow('LOST IN SPACE');
+        }
+      }
+      // edge danger glow
+      const e = S.dangerEdges, R = 100;
+      e.l = U.clamp01(1 - (c.x - vis.x0) / R); e.r = U.clamp01(1 - (vis.x1 - c.x) / R);
+      e.b = U.clamp01(1 - (vis.y1 - c.y) / R);
+      e.t = S.mode === 'stage' ? U.clamp01(1 - (c.y - vis.y0) / R) : 0;
+      S.danger = Math.max(e.l, e.r, e.b, e.t);
+    } else {
+      S.danger = Math.max(0, S.danger - dt * 3);
+      if (c.state === 'landed' && S.state === 'playing') {
+        S.landedTime += dt;
+        if (S.mode === 'endless' && S.energy < C.COST_MIN && S.landedTime > 0.6) dieNow('OUT OF ENERGY');
+        if (S.mode === 'stage' && S.launchesLeft <= 0 && S.crystalsLeft > 0 && S.landedTime > 0.7) dieNow('OUT OF LAUNCHES');
+      }
+    }
+
+    // endless: height score, camera, generation, pruning
+    if (S.mode === 'endless' && c.state !== 'dead') {
+      S.height = Math.max(S.height, Math.floor((Gen.START_Y - c.y) / 8));
+      const visH = vis.y1 - vis.y0;
+      const want = c.y - visH * 0.58 + (S.camY - vis.y0);   // camY is the design-box top, vis.y0 the screen top
+      S.camTarget = Math.min(S.camTarget, want);
+      S.camY += (S.camTarget - S.camY) * Math.min(1, dt * 4.5);
+      S.gen.extend(S, vis.y0 - 1500);
+      if (++pruneTick % 45 === 0) pruneWorld(vis.y1 + 600);
+    }
+    S.score = Math.floor(S.bonus + S.height);
+  }
+
+  function pruneWorld(limitY) {
+    const keep = (arr, yOf) => { for (let i = arr.length - 1; i >= 0; i--) if (yOf(arr[i]) > limitY) arr.splice(i, 1); };
+    keep(S.planets, (p) => (p === S.core.planet ? -1e9 : p.y));
+    keep(S.crystals, (q) => q.y);
+    keep(S.hazards, (h) => h.cy);
+  }
+
+  function updateMenuScene(dt) {
+    const c = S.core, p = S.planets[0];
+    S.menuAngle += dt * 1.15;
+    const rad = p.r + C.CORE_R + 38 + Math.sin(S.clock * 0.7) * 6;
+    c.x = p.x + Math.cos(S.menuAngle) * rad;
+    c.y = p.y + Math.sin(S.menuAngle) * rad;
+    c.vx = -Math.sin(S.menuAngle); c.vy = Math.cos(S.menuAngle);
+    c.trail.push({ x: c.x, y: c.y });
+    if (c.trail.length > 34) c.trail.shift();
+    S.skin = Save.skin();
+    FX.update(dt);
+  }
+
+  function update(dt) {
+    S.clock += dt;
+    if (S.state === 'menu') { updateMenuScene(dt); return; }
+    if (S.state === 'paused' || S.state === 'over') { FX.update(dt * 0.5); return; }
+
+    // hit-stop: freeze the world for a few frames on big combos
+    if (FX.hitstop > 0) { FX.hitstop -= dt; FX.update(dt * 0.12); return; }
+
+    // bullet time while aiming, gentle slow-mo on death/win
+    const aiming = S.aim.dragging && canAim();
+    const target = aiming ? C.SLOW_MO : S.state === 'dying' ? 0.35 : S.state === 'winning' ? 0.4 : 1;
+    S.timeScale += (target - S.timeScale) * Math.min(1, dt * (aiming ? 14 : 8));
+    const wdt = dt * S.timeScale;
+
+    if (aiming) updateAim(); else S.aim.active = false;
+
+    acc += wdt;
+    let steps = 0;
+    while (acc >= C.SIM_DT && steps < 24) { simStep(C.SIM_DT); acc -= C.SIM_DT; steps++; }
+    if (steps >= 24) acc = 0;
+
+    frameUpdate(dt, wdt);
+    FX.update(Math.max(wdt, dt * 0.35));
+
+    if (S.state === 'dying' || S.state === 'winning') {
+      S.overTimer -= dt;
+      if (S.overTimer <= 0) finishRun();
+    }
+  }
+
+  /* ================================================================== */
+  /* Input (one-finger drag anywhere)                                     */
+  /* ================================================================== */
+  let activePointer = null;
+
+  function onPointerDown(e) {
+    Audio.init();
+    if (activePointer !== null) return;
+    if (S.state !== 'playing' || !canAim()) return;
+    e.preventDefault();
+    activePointer = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    const a = S.aim;
+    a.dragging = true; a.sx = e.clientX; a.sy = e.clientY; a.dx = a.dy = 0;
+    if (!Save.data.tutorialSeen) UI.showTutorial(false);
+  }
+  function onPointerMove(e) {
+    if (e.pointerId !== activePointer) return;
+    const a = S.aim;
+    a.dx = Render.cssToWorld(e.clientX - a.sx);
+    a.dy = Render.cssToWorld(e.clientY - a.sy);
+  }
+  function onPointerUp(e) {
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    const a = S.aim;
+    if (a.dragging) { updateAim(); launch(); }
+    a.dragging = a.active = false;
+  }
+  function onPointerCancel(e) {
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    S.aim.dragging = S.aim.active = false;
+  }
+
+  /* ================================================================== */
+  /* Boot                                                                 */
+  /* ================================================================== */
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+
+    if (S.state === 'playing' || S.state === 'dying' || S.state === 'winning' || S.state === 'paused' || S.state === 'over') {
+      if (S.mode) {
+        const best = S.mode === 'endless' ? Math.max(Save.data.best, S.score) : Save.data.stageBest[S.stageIndex] || 0;
+        UI.setHUD({
+          mode: S.mode, score: S.score, best: Math.max(best, S.mode === 'stage' ? S.score : 0), combo: S.combo,
+          energy: S.energy, cost: S.aim.active ? S.aim.cost : 0,
+          launchesLeft: S.launchesLeft, launchesMax: S.launchesMax,
+          crystalsLeft: S.crystalsLeft, crystalsTotal: S.crystalsTotal
+        });
+      }
+    }
+    Render.draw(S);
+    requestAnimationFrame(loop);
+  }
+
+  Game.init = function (canvasEl) {
+    canvas = canvasEl;
+    Render.init(canvas);
+    window.addEventListener('resize', Render.resize);
+    window.addEventListener('orientationchange', () => setTimeout(Render.resize, 150));
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    document.addEventListener('visibilitychange', () => { if (document.hidden) Game.pause(); });
+    window.addEventListener('blur', () => { S.aim.dragging = S.aim.active = false; activePointer = null; });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'r' || e.key === 'R') { if (S.mode) Game.restart(); }
+      else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { S.state === 'paused' ? Game.resume() : Game.pause(); }
+      else if (e.key === 'm' || e.key === 'M') { Audio.setMuted(!Audio.isMuted()); UI.setMuted(Audio.isMuted()); }
+    });
+
+    UI.init({
+      onEndless: () => Game.startEndless(),
+      onStages: () => { UI.buildStages(); UI.show('stages'); },
+      onStage: (i) => Game.startStage(i),
+      onMenu: () => Game.toMenu(),
+      onRestart: () => Game.restart(),
+      onNext: () => Game.startStage(Math.min(Gen.STAGES.length - 1, S.stageIndex + 1)),
+      onPause: () => Game.pause(),
+      onResume: () => Game.resume(),
+      onMute: () => { Audio.setMuted(!Audio.isMuted()); UI.setMuted(Audio.isMuted()); }
+    });
+
+    Game.toMenu();
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+  <script>/**
+ * main.js — bootstrap. Everything else is wired inside game.js.
+ */
+(function () {
+  'use strict';
+  /** "Install on phone": native prompt where supported, else step-by-step hint. */
+  function setupInstall() {
+    var btn = document.getElementById('btn-install');
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (!btn || standalone) { if (btn) btn.classList.add('hidden'); return; }
+    var inApp = /; wv\)|FBAN|FBAV|Instagram|Line\/|GSA\//.test(navigator.userAgent);
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+    window.addEventListener('appinstalled', function () { btn.classList.add('hidden'); });
+    btn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      window.GS.Audio.init(); window.GS.Audio.click();
+      if (deferred) { deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; }); return; }
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (inApp) { window.GS.UI.toast('Open this link in Chrome (or Safari)\nthen tap INSTALL ON PHONE again', '#ff6fd8', 6000); return; }
+      window.GS.UI.toast(ios
+        ? 'iPhone: tap Share \u2B06\nthen "Add to Home Screen"'
+        : 'Open the browser menu \u22EE\nthen "Install app" / "Add to Home screen"', '#ff6fd8', 5000);
+    });
+  }
+
+  function boot() {
+    window.GS.Game.init(document.getElementById('game'));
+    setupInstall();
+    // Offline support when served over http(s) (PWA). Ignored in the APK / file://.
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* optional */ });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
