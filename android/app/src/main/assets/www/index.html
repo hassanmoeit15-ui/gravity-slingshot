@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#05010f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Gravity Slingshot</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="score-box">
+          <div id="score" class="score">0</div>
+          <div class="best">BEST <span id="best">0</span></div>
+        </div>
+        <div id="combo" class="combo">x1</div>
+        <div class="hud-btns">
+          <button id="btn-pause" class="icon-btn" aria-label="Pause">
+            <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+          </button>
+          <button id="btn-mute" class="icon-btn" aria-label="Mute">
+            <svg viewBox="0 0 24 24" class="ic-on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>
+            <svg viewBox="0 0 24 24" class="ic-off"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <div id="goal" class="goal hidden"></div>
+        <div id="energy-wrap" class="meter">
+          <div class="meter-label">ENERGY</div>
+          <div class="bar"><div id="energy-fill"></div><div id="energy-cost"></div></div>
+        </div>
+        <div id="launch-wrap" class="meter hidden">
+          <div class="meter-label">LAUNCHES</div>
+          <div id="pips" class="pips"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- First-run tutorial hint -->
+    <div id="tutorial" class="hidden">
+      <div class="tut-hand"></div>
+      <div class="tut-text">Drag back anywhere, release to launch</div>
+      <div class="tut-sub">Curve around planets &middot; smash crystals</div>
+    </div>
+
+    <!-- Main menu -->
+    <section id="menu" class="screen hidden">
+      <div class="title-wrap">
+        <div class="logo-core"></div>
+        <h1>GRAVITY<br><span>SLINGSHOT</span></h1>
+      </div>
+      <div class="menu-stats">BEST CLIMB <b id="menu-best">0</b></div>
+      <div class="menu-btns">
+        <button id="btn-endless" class="btn primary">ENDLESS CLIMB</button>
+        <button id="btn-stages" class="btn">STAGE MODE</button>
+        <button id="btn-skin" class="btn ghost"><i id="skin-dot"></i><span id="skin-name">Cyan Comet</span></button>
+        <button id="btn-install" class="btn install">&#11015; INSTALL ON PHONE</button>
+        <div class="toggle-row">
+          <button id="btn-menu-mute" class="btn small ghost">SOUND ON</button>
+          <button id="btn-haptics" class="btn small ghost">HAPTICS ON</button>
+        </div>
+      </div>
+      <div class="menu-foot">Drag &amp; release &middot; bend your shot with gravity</div>
+    </section>
+
+    <!-- Stage select -->
+    <section id="stages" class="screen hidden">
+      <h2>STAGE MODE</h2>
+      <div id="stage-list" class="stage-list"></div>
+      <button id="btn-stages-back" class="btn ghost">BACK</button>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="screen overlay hidden">
+      <h2>PAUSED</h2>
+      <div class="menu-btns">
+        <button id="btn-resume" class="btn primary">RESUME</button>
+        <button id="btn-pause-restart" class="btn">RESTART</button>
+        <button id="btn-pause-menu" class="btn ghost">MENU</button>
+      </div>
+    </section>
+
+    <!-- Game over / stage clear -->
+    <section id="over" class="screen overlay hidden">
+      <h2 id="over-title">GAME OVER</h2>
+      <div id="over-reason" class="reason"></div>
+      <div id="over-stars" class="stars hidden"></div>
+      <div class="over-score" id="over-score">0</div>
+      <div class="over-best" id="over-best"></div>
+      <div class="menu-btns">
+        <button id="btn-restart" class="btn primary big">RESTART</button>
+        <button id="btn-next" class="btn hidden">NEXT STAGE</button>
+        <button id="btn-over-menu" class="btn ghost">MENU</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/levelgen.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
